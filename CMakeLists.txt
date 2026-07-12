@@ -10,4 +10,5 @@ add_executable(
     kryptalink
     src/main.cpp
     src/tun.cpp
+    src/udp_socket.cpp
 )

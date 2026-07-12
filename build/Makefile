@@ -177,6 +177,30 @@ src/tun.cpp.s:
 	$(MAKE) $(MAKESILENT) -f CMakeFiles/kryptalink.dir/build.make CMakeFiles/kryptalink.dir/src/tun.cpp.s
 .PHONY : src/tun.cpp.s
 
+src/udp_socket.o: src/udp_socket.cpp.o
+.PHONY : src/udp_socket.o
+
+# target to build an object file
+src/udp_socket.cpp.o:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/kryptalink.dir/build.make CMakeFiles/kryptalink.dir/src/udp_socket.cpp.o
+.PHONY : src/udp_socket.cpp.o
+
+src/udp_socket.i: src/udp_socket.cpp.i
+.PHONY : src/udp_socket.i
+
+# target to preprocess a source file
+src/udp_socket.cpp.i:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/kryptalink.dir/build.make CMakeFiles/kryptalink.dir/src/udp_socket.cpp.i
+.PHONY : src/udp_socket.cpp.i
+
+src/udp_socket.s: src/udp_socket.cpp.s
+.PHONY : src/udp_socket.s
+
+# target to generate assembly for a file
+src/udp_socket.cpp.s:
+	$(MAKE) $(MAKESILENT) -f CMakeFiles/kryptalink.dir/build.make CMakeFiles/kryptalink.dir/src/udp_socket.cpp.s
+.PHONY : src/udp_socket.cpp.s
+
 # Help Target
 help:
 	@echo "The following are some of the valid targets for this Makefile:"
@@ -192,6 +216,9 @@ help:
 	@echo "... src/tun.o"
 	@echo "... src/tun.i"
 	@echo "... src/tun.s"
+	@echo "... src/udp_socket.o"
+	@echo "... src/udp_socket.i"
+	@echo "... src/udp_socket.s"
 .PHONY : help
 
 

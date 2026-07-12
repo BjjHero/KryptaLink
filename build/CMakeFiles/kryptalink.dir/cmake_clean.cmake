@@ -3,6 +3,8 @@ file(REMOVE_RECURSE
   "CMakeFiles/kryptalink.dir/src/main.cpp.o.d"
   "CMakeFiles/kryptalink.dir/src/tun.cpp.o"
   "CMakeFiles/kryptalink.dir/src/tun.cpp.o.d"
+  "CMakeFiles/kryptalink.dir/src/udp_socket.cpp.o"
+  "CMakeFiles/kryptalink.dir/src/udp_socket.cpp.o.d"
   "kryptalink"
   "kryptalink.pdb"
 )
