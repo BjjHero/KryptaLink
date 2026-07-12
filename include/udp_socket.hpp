@@ -3,7 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
-
+#include "udp_endpoint.hpp"
 /**
  * @brief RAII wrapper around a Linux UDP socket.
  *
@@ -62,6 +62,20 @@ public:
      */
     ssize_t receive(uint8_t *buffer,
                     size_t length);
+
+    /**
+     * @brief Send a datagram to a remote endpoint.
+     */
+    ssize_t sendTo(const uint8_t *data,
+                   size_t length,
+                   const UdpEndpoint &endpoint);
+
+    /**
+     * @brief Receive a datagram and retrieve the sender.
+     */
+    ssize_t receiveFrom(uint8_t *buffer,
+                        size_t length,
+                        UdpEndpoint &sender);
 
 private:
     int m_socket{-1};

@@ -2,7 +2,10 @@
 #include <iostream>
 #include <string>
 
+#include <arpa/inet.h>
+
 #include "udp_socket.hpp"
+#include "udp_endpoint.hpp"
 
 constexpr uint16_t VPN_PORT = 51820;
 
@@ -13,7 +16,7 @@ int main(int argc, char *argv[])
         std::cout << "Usage:\n";
         std::cout << "  " << argv[0] << " server\n";
         std::cout << "  " << argv[0] << " client <server-ip>\n";
-        return 1;
+        return EXIT_FAILURE;
     }
 
     std::string mode = argv[1];
@@ -30,67 +33,125 @@ int main(int argc, char *argv[])
             if (!socket.bind(VPN_PORT))
             {
                 std::cerr << "Failed to bind UDP socket.\n";
-                return 1;
+                return EXIT_FAILURE;
             }
 
             std::cout << "Listening on UDP port "
                       << VPN_PORT
                       << "...\n";
 
-            uint8_t buffer[1024]{};
+            uint8_t buffer[2048]{};
 
             while (true)
             {
-                ssize_t received =
-                    socket.receive(buffer, sizeof(buffer));
+                UdpEndpoint sender;
 
-                if (received > 0)
-                {
-                    std::cout << "Received: "
-                              << std::string(
-                                     reinterpret_cast<char *>(buffer),
-                                     received)
-                              << '\n';
-                }
+                ssize_t received =
+                    socket.receiveFrom(buffer,
+                                       sizeof(buffer),
+                                       sender);
+
+                if (received <= 0)
+                    continue;
+
+                char ip[INET_ADDRSTRLEN];
+
+                inet_ntop(AF_INET,
+                          &sender.address.sin_addr,
+                          ip,
+                          sizeof(ip));
+
+                std::cout
+                    << "\nReceived "
+                    << received
+                    << " bytes from "
+                    << ip
+                    << ":"
+                    << ntohs(sender.address.sin_port)
+                    << '\n';
+
+                std::cout
+                    << "Payload: "
+                    << std::string(
+                           reinterpret_cast<char *>(buffer),
+                           received)
+                    << "\n";
+
+                // Echo the packet back to the sender.
+                socket.sendTo(buffer,
+                              received,
+                              sender);
             }
         }
 
         //------------------------------------------------------------
         // Client
         //------------------------------------------------------------
-        if (mode == "client")
+        else if (mode == "client")
         {
             if (argc < 3)
             {
                 std::cerr << "Missing server IP address.\n";
-                return 1;
+                return EXIT_FAILURE;
             }
 
             UdpSocket socket;
 
-            if (!socket.connect(argv[2], VPN_PORT))
+            UdpEndpoint server;
+
+            server.address.sin_family = AF_INET;
+            server.address.sin_port = htons(VPN_PORT);
+
+            if (inet_pton(AF_INET,
+                          argv[2],
+                          &server.address.sin_addr) != 1)
             {
-                std::cerr << "Unable to connect.\n";
-                return 1;
+                std::cerr << "Invalid IP address.\n";
+                return EXIT_FAILURE;
             }
 
-            const std::string message = "Hello from KryptaLink!";
+            const std::string message =
+                "Hello from KryptaLink!";
 
-            socket.send(
+            socket.sendTo(
                 reinterpret_cast<const uint8_t *>(message.data()),
-                message.size());
+                message.size(),
+                server);
 
             std::cout << "Message sent.\n";
 
-            return 0;
+            uint8_t buffer[2048]{};
+
+            UdpEndpoint sender;
+
+            ssize_t received =
+                socket.receiveFrom(buffer,
+                                   sizeof(buffer),
+                                   sender);
+
+            if (received > 0)
+            {
+                std::cout
+                    << "Server replied: "
+                    << std::string(
+                           reinterpret_cast<char *>(buffer),
+                           received)
+                    << '\n';
+            }
+
+            return EXIT_SUCCESS;
         }
 
         std::cerr << "Unknown mode.\n";
-        return 1;
+        return EXIT_FAILURE;
     }
     catch (const std::exception &e)
     {
-        std::cerr << e.what() << '\n';
-        return 1;
+        std::cerr
+            << "Fatal error: "
+            << e.what()
+            << '\n';
+
+        return EXIT_FAILURE;
     }
 }

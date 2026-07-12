@@ -101,3 +101,29 @@ ssize_t UdpSocket::receive(uint8_t *buffer,
         length,
         0);
 }
+
+ssize_t UdpSocket::receiveFrom(uint8_t *buffer,
+                               size_t length,
+                               UdpEndpoint &sender)
+{
+    return ::recvfrom(
+        m_socket,
+        buffer,
+        length,
+        0,
+        reinterpret_cast<sockaddr *>(&sender.address),
+        &sender.length);
+}
+
+ssize_t UdpSocket::sendTo(const uint8_t *data,
+                          size_t length,
+                          const UdpEndpoint &endpoint)
+{
+    return ::sendto(
+        m_socket,
+        data,
+        length,
+        0,
+        reinterpret_cast<const sockaddr *>(&endpoint.address),
+        endpoint.length);
+}

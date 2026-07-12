@@ -1,9 +1,14 @@
 # KryptaLink
-KryptaLink is a low-level VPN and secure networking project built from scratch. It implements a TUN-based virtual network interface, encrypted UDP transport, and modern cryptographic primitives to create a secure end-to-end communication tunnel between client and server.
+
+KryptaLink is a low-level VPN and secure networking project built from scratch in modern C++. Its objective is to implement a secure end-to-end communication tunnel using a Linux TUN virtual network interface, a custom UDP transport layer, and modern cryptographic protocols.
+
+The current implementation provides the foundation of the VPN architecture, including a Linux TUN interface and a modular UDP networking layer. Future milestones will introduce packet forwarding, authenticated encryption, secure key exchange, and multi-client support.
+
+---
 
 ## Architecture
 
-KryptaLink follows a layered design inspired by modern VPN implementations. IP packets are intercepted through a Linux TUN interface, encrypted using authenticated cryptography, transported over UDP, and reconstructed on the remote endpoint.
+KryptaLink follows a layered architecture inspired by modern VPN implementations. Network packets are captured from a Linux TUN interface, processed by the VPN protocol, encrypted, transported over UDP, and reconstructed on the remote endpoint.
 
 ```text
                 +-----------------------+
@@ -15,21 +20,21 @@ KryptaLink follows a layered design inspired by modern VPN implementations. IP p
                     Linux Networking
                             |
                 +-----------v-----------+
-                |      TUN Interface    |
+                |      TUN Interface    |  ✓ Implemented
                 +-----------+-----------+
                             |
-                    Packet Processing
+                    Packet Processing    (Planned)
                             |
-                    Encryption Layer
+                    Encryption Layer     (Planned)
                   (AES-GCM / ChaCha20)
                             |
-                    Secure UDP Transport
+                    UDP Transport Layer  (In Progress)
                             |
                   ======== Internet ========
                             |
-                    Secure UDP Transport
+                    UDP Transport Layer  (In Progress)
                             |
-                    Decryption Layer
+                    Decryption Layer     (Planned)
                             |
                 +-----------v-----------+
                 |      TUN Interface    |
@@ -41,38 +46,115 @@ KryptaLink follows a layered design inspired by modern VPN implementations. IP p
                 |    User Application   |
                 +-----------------------+
 ```
+
+---
+
+## Current Capabilities
+
+- Linux TUN virtual network interface
+- Modular UDP socket abstraction
+- UDP client/server communication
+- Modern C++20 codebase
+- Layered networking architecture
+- RAII-based resource management
+
+---
+
 ## Roadmap
 
 - [x] Linux TUN interface
+- [x] UDP socket abstraction
 - [ ] UDP transport layer
-- [ ] Packet serialization
-- [ ] Authenticated encryption
-- [ ] Secure key exchange
-- [ ] Session management
+- [ ] VPN packet framing
+- [ ] IP packet forwarding
+- [ ] Authenticated encryption (AES-256-GCM)
+- [ ] X25519 key exchange
+- [ ] HKDF session key derivation
 - [ ] Replay protection
 - [ ] Multi-client support
-- [ ] Routing
 - [ ] Configuration system
 - [ ] Logging
 - [ ] Unit testing
+- [ ] Continuous Integration (GitHub Actions)
+
+---
 
 ## Project Structure
 
-```
+```text
 KryptaLink
 ├── include
-│   ├── crypto.hpp
-│   ├── packet.hpp
 │   ├── tun.hpp
-│   └── udp_socket.hpp
+│   ├── udp_socket.hpp
+│   └── udp_endpoint.hpp
 │
 ├── src
-│   ├── crypto.cpp
-│   ├── packet.cpp
+│   ├── main.cpp
 │   ├── tun.cpp
 │   └── udp_socket.cpp
 │
 ├── docs
 ├── tests
-└── CMakeLists.txt
+├── CMakeLists.txt
+└── README.md
 ```
+
+---
+
+## Build
+
+### Requirements
+
+- Linux
+- CMake 3.16+
+- GCC or Clang with C++20 support
+
+### Build Instructions
+
+```bash
+mkdir build
+cd build
+cmake ..
+make
+```
+
+---
+
+## Current Test
+
+Run the server:
+
+```bash
+./kryptalink server
+```
+
+Run the client:
+
+```bash
+./kryptalink client 127.0.0.1
+```
+
+Example output:
+
+```text
+Listening on UDP port 51820...
+Received: Hello from KryptaLink!
+```
+
+---
+
+## Design Goals
+
+- Modern C++20
+- Modular architecture
+- Clear separation between networking, protocol, and cryptography
+- RAII and resource-safe programming
+- Production-quality code style
+- Comprehensive documentation
+- Extensible VPN protocol implementation
+
+---
+
+## License
+
+This project is licensed under the MIT License.
