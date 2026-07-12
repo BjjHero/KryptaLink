@@ -1,0 +1,3 @@
+/mnt/f/2026Resurrections/kryptalink/build/CMakeFiles/kryptalink.dir
+/mnt/f/2026Resurrections/kryptalink/build/CMakeFiles/edit_cache.dir
+/mnt/f/2026Resurrections/kryptalink/build/CMakeFiles/rebuild_cache.dir
