@@ -1,3 +1,9 @@
+#pragma once
+
+#include "unique_fd.hpp"
+
+#include <string>
+
 /**
  * @brief Represents a Linux TUN virtual network interface.
  *
@@ -5,7 +11,6 @@
  * raw IP packets with user space. KryptaLink uses this interface
  * as the entry and exit point for encrypted VPN traffic.
  */
-#include <string>
 class TunDevice
 {
 public:
@@ -16,19 +21,36 @@ public:
      */
     explicit TunDevice(const std::string &name);
 
+    TunDevice(const TunDevice &) = delete;
+    TunDevice &operator=(const TunDevice &) = delete;
+
+    TunDevice(TunDevice &&) noexcept = default;
+    TunDevice &operator=(TunDevice &&) noexcept = default;
+
     /**
      * @brief Creates and configures the TUN interface.
      *
-     * @return true if the interface was successfully created.
+     * @throws std::invalid_argument if the requested name is invalid.
+     * @throws std::system_error if the device cannot be opened or configured.
      */
-    bool create();
+    void create();
 
     /**
      * @brief Returns the underlying file descriptor.
      */
-    int fd() const;
+    [[nodiscard]] int fd() const noexcept;
+
+    /**
+     * @brief Returns whether the interface owns an open descriptor.
+     */
+    [[nodiscard]] bool isOpen() const noexcept;
+
+    /**
+     * @brief Returns the requested or kernel-assigned interface name.
+     */
+    [[nodiscard]] const std::string &name() const noexcept;
 
 private:
     std::string m_name;
-    int m_fd;
+    UniqueFd m_fd;
 };

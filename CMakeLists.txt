@@ -57,7 +57,7 @@ include(CTest)
 if(BUILD_TESTING)
     add_executable(
         kryptalink_tests
-        tests/udp_socket_tests.cpp
+        tests/system_primitives_tests.cpp
     )
     target_link_libraries(kryptalink_tests PRIVATE kryptalink_core)
     kryptalink_enable_warnings(kryptalink_tests)

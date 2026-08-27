@@ -57,6 +57,7 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 - Modern C++20 codebase
 - Layered networking architecture
 - RAII-based resource management
+- Automated system-primitive and UDP loopback tests
 
 ---
 
@@ -74,8 +75,8 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 - [ ] Multi-client support
 - [ ] Configuration system
 - [ ] Logging
-- [ ] Unit testing
-- [ ] Continuous Integration (GitHub Actions)
+- [x] Unit testing
+- [x] Continuous Integration (GitHub Actions)
 
 ---
 
@@ -88,7 +89,8 @@ KryptaLink
 ├── include
 │   ├── tun.hpp
 │   ├── udp_socket.hpp
-│   └── udp_endpoint.hpp
+│   ├── udp_endpoint.hpp
+│   └── unique_fd.hpp
 │
 ├── src
 │   ├── main.cpp
@@ -96,7 +98,7 @@ KryptaLink
 │   └── udp_socket.cpp
 │
 ├── tests
-│   └── udp_socket_tests.cpp
+│   └── system_primitives_tests.cpp
 ├── CMakeLists.txt
 ├── ROADMAP.md
 └── README.md

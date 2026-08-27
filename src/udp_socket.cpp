@@ -1,129 +1,178 @@
 #include "udp_socket.hpp"
 
 #include <arpa/inet.h>
-#include <cstring>
+#include <cerrno>
+#include <chrono>
 #include <stdexcept>
+#include <system_error>
 #include <sys/socket.h>
-#include <unistd.h>
+#include <sys/time.h>
+
+namespace
+{
+[[noreturn]] void throwSystemError(const char *operation)
+{
+    throw std::system_error(errno, std::generic_category(), operation);
+}
+} // namespace
 
 UdpSocket::UdpSocket()
+    : m_socket(::socket(AF_INET, SOCK_DGRAM, 0))
 {
-    // Create an IPv4 UDP socket.
-    m_socket = socket(AF_INET, SOCK_DGRAM, 0);
-
-    if (m_socket < 0)
+    if (!m_socket)
     {
-        throw std::runtime_error("Failed to create UDP socket.");
+        throwSystemError("failed to create UDP socket");
     }
 }
 
-UdpSocket::~UdpSocket()
-{
-    if (m_socket >= 0)
-    {
-        close(m_socket);
-    }
-}
-
-UdpSocket::UdpSocket(UdpSocket &&other) noexcept
-{
-    m_socket = other.m_socket;
-    other.m_socket = -1;
-}
-
-UdpSocket &UdpSocket::operator=(UdpSocket &&other) noexcept
-{
-    if (this != &other)
-    {
-        if (m_socket >= 0)
-        {
-            close(m_socket);
-        }
-
-        m_socket = other.m_socket;
-        other.m_socket = -1;
-    }
-
-    return *this;
-}
-
-bool UdpSocket::bind(uint16_t port)
+void UdpSocket::bind(std::uint16_t port)
 {
     sockaddr_in address{};
 
     address.sin_family = AF_INET;
-    address.sin_addr.s_addr = INADDR_ANY;
+    address.sin_addr.s_addr = htonl(INADDR_ANY);
     address.sin_port = htons(port);
 
-    return ::bind(
-               m_socket,
-               reinterpret_cast<sockaddr *>(&address),
-               sizeof(address)) == 0;
+    if (::bind(
+            m_socket.get(),
+            reinterpret_cast<sockaddr *>(&address),
+            sizeof(address)) < 0)
+    {
+        throwSystemError("failed to bind UDP socket");
+    }
 }
 
-bool UdpSocket::connect(const std::string &address,
-                        uint16_t port)
+void UdpSocket::connect(const std::string &address, std::uint16_t port)
 {
     sockaddr_in remote{};
 
     remote.sin_family = AF_INET;
     remote.sin_port = htons(port);
 
-    if (inet_pton(AF_INET,
-                  address.c_str(),
-                  &remote.sin_addr) != 1)
+    if (::inet_pton(AF_INET, address.c_str(), &remote.sin_addr) != 1)
     {
-        return false;
+        throw std::invalid_argument("invalid IPv4 address: " + address);
     }
 
-    return ::connect(
-               m_socket,
-               reinterpret_cast<sockaddr *>(&remote),
-               sizeof(remote)) == 0;
+    if (::connect(
+            m_socket.get(),
+            reinterpret_cast<sockaddr *>(&remote),
+            sizeof(remote)) < 0)
+    {
+        throwSystemError("failed to connect UDP socket");
+    }
 }
 
-ssize_t UdpSocket::send(const uint8_t *data,
-                        size_t length)
+std::size_t UdpSocket::send(const std::uint8_t *data, std::size_t length)
 {
-    return ::send(
-        m_socket,
-        data,
-        length,
-        0);
+    const ssize_t sent = ::send(m_socket.get(), data, length, 0);
+
+    if (sent < 0)
+    {
+        throwSystemError("failed to send UDP datagram");
+    }
+
+    return static_cast<std::size_t>(sent);
 }
 
-ssize_t UdpSocket::receive(uint8_t *buffer,
-                           size_t length)
+std::size_t UdpSocket::receive(std::uint8_t *buffer, std::size_t length)
 {
-    return ::recv(
-        m_socket,
-        buffer,
-        length,
-        0);
+    const ssize_t received = ::recv(m_socket.get(), buffer, length, 0);
+
+    if (received < 0)
+    {
+        throwSystemError("failed to receive UDP datagram");
+    }
+
+    return static_cast<std::size_t>(received);
 }
 
-ssize_t UdpSocket::receiveFrom(uint8_t *buffer,
-                               size_t length,
-                               UdpEndpoint &sender)
+std::size_t UdpSocket::receiveFrom(
+    std::uint8_t *buffer,
+    std::size_t length,
+    UdpEndpoint &sender)
 {
-    return ::recvfrom(
-        m_socket,
+    sender.length = sizeof(sender.address);
+
+    const ssize_t received = ::recvfrom(
+        m_socket.get(),
         buffer,
         length,
         0,
         reinterpret_cast<sockaddr *>(&sender.address),
         &sender.length);
+
+    if (received < 0)
+    {
+        throwSystemError("failed to receive UDP datagram");
+    }
+
+    return static_cast<std::size_t>(received);
 }
 
-ssize_t UdpSocket::sendTo(const uint8_t *data,
-                          size_t length,
-                          const UdpEndpoint &endpoint)
+std::size_t UdpSocket::sendTo(
+    const std::uint8_t *data,
+    std::size_t length,
+    const UdpEndpoint &endpoint)
 {
-    return ::sendto(
-        m_socket,
+    const ssize_t sent = ::sendto(
+        m_socket.get(),
         data,
         length,
         0,
         reinterpret_cast<const sockaddr *>(&endpoint.address),
         endpoint.length);
+
+    if (sent < 0)
+    {
+        throwSystemError("failed to send UDP datagram");
+    }
+
+    return static_cast<std::size_t>(sent);
+}
+
+void UdpSocket::setReceiveTimeout(std::chrono::milliseconds timeout)
+{
+    if (timeout.count() < 0)
+    {
+        throw std::invalid_argument("UDP receive timeout cannot be negative");
+    }
+
+    const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(timeout);
+    const auto microseconds = std::chrono::duration_cast<std::chrono::microseconds>(
+        timeout - seconds);
+
+    timeval value{};
+    value.tv_sec = static_cast<decltype(value.tv_sec)>(seconds.count());
+    value.tv_usec = static_cast<decltype(value.tv_usec)>(microseconds.count());
+
+    if (::setsockopt(
+            m_socket.get(),
+            SOL_SOCKET,
+            SO_RCVTIMEO,
+            &value,
+            sizeof(value)) < 0)
+    {
+        throwSystemError("failed to set UDP receive timeout");
+    }
+}
+
+UdpEndpoint UdpSocket::localEndpoint() const
+{
+    UdpEndpoint endpoint;
+
+    if (::getsockname(
+            m_socket.get(),
+            reinterpret_cast<sockaddr *>(&endpoint.address),
+            &endpoint.length) < 0)
+    {
+        throwSystemError("failed to read UDP local endpoint");
+    }
+
+    return endpoint;
+}
+
+int UdpSocket::fd() const noexcept
+{
+    return m_socket.get();
 }

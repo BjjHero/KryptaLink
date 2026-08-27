@@ -1,7 +1,9 @@
+#include <chrono>
 #include <cstddef>
 #include <cstdlib>
 #include <cstring>
 #include <iostream>
+#include <stdexcept>
 #include <string>
 
 #include <arpa/inet.h>
@@ -31,12 +33,7 @@ int main(int argc, char *argv[])
         if (mode == "server")
         {
             UdpSocket socket;
-
-            if (!socket.bind(VPN_PORT))
-            {
-                std::cerr << "Failed to bind UDP socket.\n";
-                return EXIT_FAILURE;
-            }
+            socket.bind(VPN_PORT);
 
             std::cout << "Listening on UDP port "
                       << VPN_PORT
@@ -48,12 +45,12 @@ int main(int argc, char *argv[])
             {
                 UdpEndpoint sender;
 
-                ssize_t received =
+                const std::size_t received =
                     socket.receiveFrom(buffer,
                                        sizeof(buffer),
                                        sender);
 
-                if (received <= 0)
+                if (received == 0)
                     continue;
 
                 char ip[INET_ADDRSTRLEN];
@@ -80,9 +77,16 @@ int main(int argc, char *argv[])
                     << "\n";
 
                 // Echo the packet back to the sender.
-                socket.sendTo(buffer,
-                              static_cast<std::size_t>(received),
-                              sender);
+                const std::size_t echoed = socket.sendTo(
+                    buffer,
+                    received,
+                    sender);
+
+                if (echoed != received)
+                {
+                    throw std::runtime_error(
+                        "UDP socket sent a partial datagram");
+                }
             }
         }
 
@@ -98,6 +102,7 @@ int main(int argc, char *argv[])
             }
 
             UdpSocket socket;
+            socket.setReceiveTimeout(std::chrono::seconds(5));
 
             UdpEndpoint server;
 
@@ -115,10 +120,16 @@ int main(int argc, char *argv[])
             const std::string message =
                 "Hello from KryptaLink!";
 
-            socket.sendTo(
+            const std::size_t sent = socket.sendTo(
                 reinterpret_cast<const uint8_t *>(message.data()),
                 message.size(),
                 server);
+
+            if (sent != message.size())
+            {
+                throw std::runtime_error(
+                    "UDP socket sent a partial datagram");
+            }
 
             std::cout << "Message sent.\n";
 
@@ -126,7 +137,7 @@ int main(int argc, char *argv[])
 
             UdpEndpoint sender;
 
-            ssize_t received =
+            const std::size_t received =
                 socket.receiveFrom(buffer,
                                    sizeof(buffer),
                                    sender);

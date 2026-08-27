@@ -7,6 +7,8 @@ the end.
 
 ## M0 - Project foundation
 
+**Status:** Complete
+
 - Keep generated build artifacts out of version control.
 - Provide reproducible CMake configure, build, and test commands.
 - Build reusable core code separately from the command-line executable.
@@ -17,6 +19,8 @@ the end.
 supported Linux toolchain without relying on checked-in generated files.
 
 ## M1 - Safe system primitives
+
+**Status:** Complete
 
 - Make `TunDevice` a move-only RAII owner of its descriptor.
 - Validate interface names and preserve useful system errors.
