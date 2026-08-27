@@ -1,3 +1,5 @@
+#include <cstddef>
+#include <cstdlib>
 #include <cstring>
 #include <iostream>
 #include <string>
@@ -74,12 +76,12 @@ int main(int argc, char *argv[])
                     << "Payload: "
                     << std::string(
                            reinterpret_cast<char *>(buffer),
-                           received)
+                           static_cast<std::size_t>(received))
                     << "\n";
 
                 // Echo the packet back to the sender.
                 socket.sendTo(buffer,
-                              received,
+                              static_cast<std::size_t>(received),
                               sender);
             }
         }
@@ -135,7 +137,7 @@ int main(int argc, char *argv[])
                     << "Server replied: "
                     << std::string(
                            reinterpret_cast<char *>(buffer),
-                           received)
+                           static_cast<std::size_t>(received))
                     << '\n';
             }
 

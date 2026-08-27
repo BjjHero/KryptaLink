@@ -1,1 +1,0 @@
-/usr/bin/c++ CMakeFiles/kryptalink.dir/src/main.cpp.o CMakeFiles/kryptalink.dir/src/tun.cpp.o CMakeFiles/kryptalink.dir/src/udp_socket.cpp.o -o kryptalink 

@@ -3,7 +3,7 @@
 #include <fcntl.h>
 #include <linux/if.h>
 #include <linux/if_tun.h>
-#include <string.h>
+#include <cstring>
 #include <sys/ioctl.h>
 #include <unistd.h>
 
@@ -28,12 +28,12 @@ bool TunDevice::create()
     // IFF_TUN   -> Layer 3 (IP packets)
     // IFF_NO_PI -> Do not prepend the 4-byte packet information header.
     //              We want to read and write raw IP packets only.
-    ifr.ifr_flags = IFF_TUN | IFF_NO_PI;
+    ifr.ifr_flags = static_cast<short>(IFF_TUN | IFF_NO_PI);
 
     // Assign the requested interface name (e.g. "krypta0").
-    strncpy(ifr.ifr_name,
-            m_name.c_str(),
-            IFNAMSIZ);
+    std::strncpy(ifr.ifr_name,
+                 m_name.c_str(),
+                 IFNAMSIZ - 1);
 
     // Ask the kernel to create and attach the interface.
     if (ioctl(m_fd, TUNSETIFF, &ifr) < 0)

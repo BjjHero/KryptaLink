@@ -83,6 +83,8 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 
 ```text
 KryptaLink
+├── .github/workflows
+│   └── ci.yml
 ├── include
 │   ├── tun.hpp
 │   ├── udp_socket.hpp
@@ -93,9 +95,10 @@ KryptaLink
 │   ├── tun.cpp
 │   └── udp_socket.cpp
 │
-├── docs
 ├── tests
+│   └── udp_socket_tests.cpp
 ├── CMakeLists.txt
+├── ROADMAP.md
 └── README.md
 ```
 
@@ -112,10 +115,14 @@ KryptaLink
 ### Build Instructions
 
 ```bash
-mkdir build
-cd build
-cmake ..
-make
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake --build build --parallel
+```
+
+Run the baseline test suite:
+
+```bash
+ctest --test-dir build --output-on-failure
 ```
 
 ---

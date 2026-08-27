@@ -1,0 +1,29 @@
+# CMake build trees
+build/
+cmake-build-*/
+out/
+
+# CMake-generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+CTestTestfile.cmake
+Makefile
+Testing/
+compile_commands.json
+
+# Compiled artifacts
+*.a
+*.o
+*.so
+*.dylib
+*.dll
+*.exe
+kryptalink
+kryptalink_tests
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
