@@ -92,6 +92,9 @@ KryptaLink
 │   ├── udp_endpoint.hpp
 │   └── unique_fd.hpp
 │
+├── docs
+│   └── DEVELOPMENT_LOG.md
+│
 ├── src
 │   ├── main.cpp
 │   ├── tun.cpp
@@ -103,6 +106,12 @@ KryptaLink
 ├── ROADMAP.md
 └── README.md
 ```
+
+## Documentation
+
+For a plain-language explanation of each completed milestone, its design
+decisions, tests, and rollback point, see
+[the development log](docs/DEVELOPMENT_LOG.md).
 
 ---
 
