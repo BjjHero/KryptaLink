@@ -34,7 +34,7 @@ git switch main
 To return to the latest completed work:
 
 ```bash
-git switch milestone/m1-safe-primitives
+git switch milestone/m2-packet-framing
 ```
 
 ## M0 - Project foundation
@@ -142,6 +142,82 @@ and prints a useful fatal-error message.
   networking privileges.
 - The UDP demo has no VPN frame format, session concept, encryption, or packet
   forwarding.
+
+## M2 - VPN packet protocol
+
+**Branch:** `milestone/m2-packet-framing`
+
+**Checkpoint:** `ec30e4f` (`feat: define versioned VPN frame protocol`)
+
+### Problem
+
+UDP transports independent byte arrays and does not describe what those bytes
+mean. Before KryptaLink can forward packets or encrypt traffic, both peers need
+one exact binary format for identifying the protocol, interpreting metadata,
+checking sizes, and rejecting malformed datagrams.
+
+Without a strict format, two implementations can disagree about integer byte
+order or field boundaries. A careless parser can also read past a truncated
+packet, accept trailing bytes, allocate from an attacker-controlled length, or
+silently interpret a future protocol version incorrectly.
+
+### Changes
+
+- Added the version-1 `VpnFrame` model and `MessageType` enumeration.
+- Added explicit serialization to network byte order.
+- Added bounded parsing of one complete frame from a C++20 `std::span`.
+- Added specific `FrameErrorCode` categories for every rejection class.
+- Defined a 28-byte fixed header and a maximum 1400-byte payload.
+- Reserved message types for data, handshake initiation, handshake response,
+  and keepalive traffic.
+- Rejected unknown versions, types, flags, reserved values, inconsistent
+  lengths, truncated headers, and oversized frames.
+- Added `docs/PROTOCOL.md` as the authoritative byte-level specification.
+- Split system-primitive and frame-protocol tests into separate CTest targets.
+- Enforced standard C++20 mode, without GNU language extensions, on every
+  target.
+
+### How the frame works
+
+Each UDP datagram will contain exactly one KryptaLink frame. The first four
+bytes contain the ASCII marker `KRTL`. The header then carries the protocol
+version, message type, flags, session ID, sequence number, payload length, and a
+reserved field. All multi-byte integers are written most-significant byte first
+so machines with different native representations agree on the wire format.
+
+The fixed 28-byte header plus a 1400-byte maximum payload produces a maximum
+1428-byte frame. With outer IPv4 and UDP headers, it remains below a typical
+1500-byte Ethernet MTU and leaves room for later authenticated-encryption
+overhead.
+
+### Fail-closed parsing
+
+The parser accepts only the currently documented version, message types, and
+flags. It requires the declared payload length to match the datagram exactly.
+It does not attempt to guess a version, ignore trailing bytes, or downgrade an
+unknown feature. This makes compatibility decisions explicit and reduces the
+input surface available to an attacker.
+
+### Validation
+
+- GCC 15 strict C++20 build with warnings treated as errors: passed.
+- Clang 21 strict C++20 build with warnings treated as errors: passed.
+- AddressSanitizer and UndefinedBehaviorSanitizer build and tests: passed.
+- Exact documented byte-layout test: passed.
+- Round trips for empty, normal, and maximum-size payloads: passed.
+- All 28 possible truncated fixed-header lengths were rejected.
+- Unsupported metadata, nonzero reserved data, truncated payloads, trailing
+  bytes, oversized declarations, and oversized datagrams were rejected with
+  their expected error categories.
+- Both CTest targets passed 100 consecutive repetitions without a failure.
+
+### Limitations at this checkpoint
+
+- The UDP demo does not use `VpnFrame` yet; transport integration belongs to M3.
+- Message-specific state rules are not enforced until the transport and
+  handshake state machines exist.
+- Frames are not encrypted, authenticated, or replay-protected.
+- No TUN packet forwarding occurs yet.
 
 ## Documentation standard for future milestones
 
