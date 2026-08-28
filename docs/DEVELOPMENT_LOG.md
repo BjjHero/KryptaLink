@@ -37,6 +37,9 @@ To return to the latest completed work:
 git switch milestone/m3-udp-transport
 ```
 
+The active M4 pre-VM checkpoint is on `milestone/m4-cleartext-tunnel`. M4 is
+not complete until its privileged two-VM acceptance test passes.
+
 ## M0 - Project foundation
 
 **Branch:** `milestone/m0-foundation`
@@ -313,6 +316,86 @@ processing, and socket operations remain outside the signal handler.
 - TUN packet forwarding, routes, and interface configuration begin in M4.
 - The current CLI ports are demonstration constants; general configuration is
   introduced in M7.
+
+## M4 - Cleartext TUN tunnel (pre-VM checkpoint)
+
+**Branch:** `milestone/m4-cleartext-tunnel`
+
+**Code checkpoint:** `40977df` (`feat: add cleartext TUN tunnel runtime`)
+
+**Status:** Implementation and unprivileged validation complete; privileged
+two-VM acceptance testing remains required.
+
+### Problem
+
+M3 could exchange framed data over UDP, but it did not move real IP packets
+between virtual network interfaces. M4 must prove the complete forwarding path
+before encryption is introduced: TUN packet to frame to UDP on one peer, then
+UDP to frame to TUN on the other peer.
+
+### Changes
+
+- Added a packet-device abstraction so the forwarding loop can use either a
+  real Linux TUN interface or a packet-preserving test double.
+- Added safe TUN reads and writes with typed operating-system errors.
+- Added strict structural validation for IPv4 packets, including version,
+  header length, and exact total length.
+- Added `TunnelRuntime`, which polls TUN and UDP together, frames outbound
+  packets with a configured session ID and increasing sequence number, and
+  writes valid inbound packets back to TUN.
+- Enforced data-frame type and session matching at the tunnel boundary.
+- Added counters and diagnostics for forwarded and dropped traffic.
+- Added a `tunnel` CLI mode with validated numeric arguments and signal-driven
+  shutdown.
+- Added `docs/TUNNEL.md`, `docs/VM_TESTING.md`, and a small TUN configuration
+  helper to make the privileged acceptance test reproducible.
+
+### Why test without privileges first
+
+Creating and configuring a real TUN interface requires Linux networking
+privileges. The forwarding logic itself does not. A Unix datagram socket pair
+provides packet boundaries and a pollable file descriptor, allowing the same
+runtime to be tested for ordering, framing, validation, drops, and shutdown
+without granting elevated privileges to routine unit tests.
+
+This separation makes failures easier to identify. The automated tests verify
+the forwarding algorithm; the two-VM gate will verify the kernel TUN device,
+routes, permissions, and real network path.
+
+### Validation completed before VM testing
+
+- GCC 15 strict C++20 build with warnings treated as errors: passed.
+- Clang 21 strict C++20 build with warnings treated as errors: passed.
+- AddressSanitizer and UndefinedBehaviorSanitizer build and tests: passed.
+- Four CTest groups covering primitives, frames, transport, and tunnel runtime:
+  passed.
+- Tunnel-runtime suite passed 100 consecutive repetitions.
+- Tests covered outbound ordering, peer-to-TUN forwarding, malformed and
+  oversized frames, wrong frame type, wrong session, invalid local and remote
+  IPv4 packets, missing dependencies, and pre-requested shutdown.
+- The CLI rejected a zero session ID before attempting privileged TUN creation.
+
+### Remaining acceptance gate
+
+Run two Ubuntu Server virtual machines with `/dev/net/tun`, build and test the
+same checkpoint on both, configure `10.77.0.1/30` and `10.77.0.2/30`, run the
+tunnel peers over UDP port 51820 with session ID 424242, and verify bidirectional
+ping. Exact preparation, execution, evidence, and cleanup commands are recorded
+in `docs/VM_TESTING.md`.
+
+This gate requires the project owner's explicit SSH and `sudo` approval. M4
+must remain marked in progress until the result is recorded.
+
+### Limitations at this checkpoint
+
+- Payloads remain cleartext and unauthenticated.
+- Sequence numbers are generated but replay protection is deferred to the
+  cryptographic protocol milestone.
+- The runtime supports one statically configured IPv4 UDP peer and IPv4 TUN
+  payloads only.
+- Interface addresses and routes are configured externally rather than by the
+  process.
+- Real TUN behavior and cross-host forwarding have not yet been accepted.
 
 ## Documentation standard for future milestones
 
