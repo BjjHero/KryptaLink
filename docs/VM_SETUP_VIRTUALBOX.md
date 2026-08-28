@@ -81,7 +81,10 @@ finish creating the VM, then:
 2. Return to the main VirtualBox Manager window.
 3. Select `KryptaLink-A` in the VM list.
 4. Open **Settings > Network**.
-5. Select the **Adapter 2** tab, check **Enable Network Adapter**, and set
+5. Switch the settings window to **Expert Mode** if only Adapter 1 is shown.
+   In the VirtualBox version used for this test, Expert Mode exposes the
+   additional adapter tabs.
+6. Select the **Adapter 2** tab, check **Enable Network Adapter**, and set
    **Attached to** to **Host-Only Adapter**.
 
 If **Host-Only Adapter** is absent from the **Attached to** list, create the
