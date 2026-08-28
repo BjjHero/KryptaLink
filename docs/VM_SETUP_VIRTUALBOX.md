@@ -1,0 +1,183 @@
+# VirtualBox VM Setup for the M4 Tunnel Test
+
+This guide records how to prepare the two Ubuntu peers used by
+`VM_TESTING.md`. Links and image sizes were verified on 2026-08-28. Use only
+the official Ubuntu and Oracle download sites linked below.
+
+## Image decision
+
+Use the Ubuntu Server 24.04.4 LTS AMD64 installer. It is larger than the
+Minimal Cloud image, but it installs directly in VirtualBox and lets us create
+the user, SSH service, storage, and networking visibly. Download the ISO once
+and use that same file to install both VMs.
+
+The smaller Minimal Cloud image is not the default for this test. It is a QCOW2
+disk intended for cloud-init-based deployments. VirtualBox preparation would
+require disk conversion plus a cloud-init seed containing the user and SSH key.
+That saves download space but introduces unrelated provisioning variables into
+the VPN acceptance test.
+
+## Official downloads
+
+Recommended downloads for a Windows Intel/AMD host:
+
+- [Ubuntu Server 24.04.4 LTS AMD64 ISO (direct download, about 3.2 GB)](https://releases.ubuntu.com/24.04.4/ubuntu-24.04.4-live-server-amd64.iso)
+- [Ubuntu 24.04.4 release page](https://releases.ubuntu.com/24.04.4/)
+- [Ubuntu SHA-256 checksum list](https://releases.ubuntu.com/24.04.4/SHA256SUMS)
+- [Oracle VirtualBox downloads](https://www.virtualbox.org/wiki/Downloads)
+
+Optional smaller image, recorded for reference but not recommended for this
+manual test:
+
+- [Ubuntu Minimal 24.04 LTS release page](https://cloud-images.ubuntu.com/minimal/releases/noble/release/)
+- [Ubuntu Minimal AMD64 QCOW2 image (direct download, about 253 MB)](https://cloud-images.ubuntu.com/minimal/releases/noble/release/ubuntu-24.04-minimal-cloudimg-amd64.img)
+- [Ubuntu Minimal SHA-256 checksum list](https://cloud-images.ubuntu.com/minimal/releases/noble/release/SHA256SUMS)
+
+Do not download the ARM64 image for an ordinary Intel or AMD Windows PC. AMD64
+is the correct label for both 64-bit Intel and 64-bit AMD processors.
+
+## Step 1 - Install VirtualBox
+
+1. Open the official VirtualBox download page.
+2. Under **VirtualBox platform packages**, choose **Windows hosts**.
+3. Run the installer and accept the VirtualBox networking components.
+4. The Extension Pack is not required for this test.
+
+## Step 2 - Download and verify Ubuntu
+
+Download `ubuntu-24.04.4-live-server-amd64.iso` once. In PowerShell, calculate
+its SHA-256 digest:
+
+```powershell
+Get-FileHash -Algorithm SHA256 -LiteralPath "C:\path\to\ubuntu-24.04.4-live-server-amd64.iso"
+```
+
+Open the official Ubuntu `SHA256SUMS` link above and confirm the displayed hash
+for `ubuntu-24.04.4-live-server-amd64.iso` exactly matches PowerShell's result.
+Do not install an image whose checksum differs.
+
+## Step 3 - Create VM A
+
+1. In VirtualBox, select **New**.
+2. Name the VM `KryptaLink-A`.
+3. Select the downloaded Ubuntu ISO.
+4. Set the guest type to **Linux** and version to **Ubuntu (64-bit)**.
+5. Allocate 2 virtual CPUs and 2048 MB RAM.
+6. Create a 15 GB dynamically allocated virtual disk. The disk file grows only
+   as data is written; it does not immediately consume 15 GB.
+7. Finish VM creation and open **Settings > Network**.
+8. Set Adapter 1 to **NAT** for Ubuntu package downloads.
+9. Enable Adapter 2 and set it to **Host-only Adapter**. Both VMs must use the
+   same host-only network.
+10. Leave **Cable Connected** enabled on both adapters.
+
+## Step 4 - Install Ubuntu on VM A
+
+1. Start `KryptaLink-A` and boot from the ISO.
+2. Choose the normal Ubuntu Server installer.
+3. When offered an installation type, choose the minimized Ubuntu Server
+   installation.
+4. Use the whole virtual disk. This affects only the new VM disk.
+5. Set hostname `krypta-a`.
+6. Create a normal administrative user. Record the username locally; do not
+   send its password in chat.
+7. Enable **Install OpenSSH server**.
+8. Do not select optional server snaps.
+9. Complete installation, reboot, and eject the ISO if VirtualBox does not do
+   so automatically.
+
+## Step 5 - Create VM B
+
+Repeat Steps 3 and 4 using:
+
+- VM name `KryptaLink-B`
+- Hostname `krypta-b`
+- The same downloaded ISO
+- The same NAT plus host-only network arrangement
+
+Installing the second VM independently consumes a few more gigabytes than a
+linked clone, but it guarantees independent machine IDs, DHCP identities, and
+SSH host keys. This is safer and simpler for the first acceptance test.
+
+## Step 6 - Update and install required packages
+
+Run on both VMs:
+
+```bash
+sudo apt update
+sudo apt upgrade
+sudo apt install build-essential cmake ninja-build git clang iproute2 iputils-ping openssh-server
+```
+
+No required package is optional. If any package fails to install, stop and
+record the error instead of continuing with a partial environment.
+
+## Step 7 - Verify networking and TUN support
+
+Run on each VM:
+
+```bash
+hostname
+ip -brief address
+systemctl is-active ssh
+test -c /dev/net/tun && echo "TUN available"
+```
+
+Record the host-only IPv4 address from `ip -brief address`. It will usually be
+on the second Ethernet interface. Do not use `127.0.0.1`, the future
+`10.77.0.x` TUN addresses, or a NAT address shared in appearance by both VMs.
+
+From VM A, verify the host-only address of VM B is reachable:
+
+```bash
+ping -c 4 <VM_B_HOST_ONLY_IP>
+```
+
+From VM B:
+
+```bash
+ping -c 4 <VM_A_HOST_ONLY_IP>
+```
+
+## Step 8 - Prepare SSH access
+
+Use a dedicated Ed25519 key on the Windows development machine. Never send the
+private key or its contents in chat. Install only its public key in the normal
+user's `~/.ssh/authorized_keys` file on each VM.
+
+Then verify from PowerShell:
+
+```powershell
+ssh -i "C:\path\to\dedicated_key" <USER>@<VM_A_HOST_ONLY_IP> hostname
+ssh -i "C:\path\to\dedicated_key" <USER>@<VM_B_HOST_ONLY_IP> hostname
+```
+
+The expected outputs are `krypta-a` and `krypta-b` respectively. On first
+connection, compare the SSH fingerprint shown by the client with the VM's
+fingerprint before accepting it:
+
+```bash
+sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
+```
+
+## Step 9 - Take clean snapshots
+
+Shut down both VMs. In VirtualBox, take a snapshot of each named
+`clean-m4-prerequisites`. This is the safe state to restore if routing or
+privileged test configuration goes wrong.
+
+## Information to provide before testing
+
+Send only:
+
+- VM A host-only IP
+- VM B host-only IP
+- SSH username or usernames
+- The local filesystem path to the dedicated private key, not its contents
+- Explicit permission to connect over SSH and use `sudo` for the documented
+  TUN, address, link, process, and UDP-port operations
+
+Do not send VM passwords, private keys, recovery codes, or other secrets.
+
+After that approval, continue with `VM_TESTING.md`. No GitHub push is needed;
+the local committed source will be streamed to the VMs through SSH.

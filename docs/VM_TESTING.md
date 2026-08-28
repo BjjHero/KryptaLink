@@ -2,6 +2,8 @@
 
 This is the privileged acceptance test for M4. Do not run it until the project
 owner has supplied both VM addresses and explicitly approved SSH and `sudo` use.
+Create and prepare the machines first by following
+[`VM_SETUP_VIRTUALBOX.md`](VM_SETUP_VIRTUALBOX.md).
 
 ## VM requirements
 

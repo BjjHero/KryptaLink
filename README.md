@@ -102,6 +102,7 @@ KryptaLink
 │   ├── PROTOCOL.md
 │   ├── TRANSPORT.md
 │   ├── TUNNEL.md
+│   ├── VM_SETUP_VIRTUALBOX.md
 │   └── VM_TESTING.md
 │
 ├── src
@@ -130,6 +131,10 @@ KryptaLink
 For a plain-language explanation of each completed milestone, its design
 decisions, tests, and rollback point, see
 [the development log](docs/DEVELOPMENT_LOG.md).
+
+For the M4 privileged acceptance environment, follow the documented
+[VirtualBox VM setup](docs/VM_SETUP_VIRTUALBOX.md) and then the
+[two-VM tunnel test plan](docs/VM_TESTING.md).
 
 ---
 
