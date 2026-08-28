@@ -144,6 +144,31 @@ sudo apt install build-essential cmake ninja-build git clang iproute2 iputils-pi
 No required package is optional. If any package fails to install, stop and
 record the error instead of continuing with a partial environment.
 
+### If the Ubuntu username was forgotten
+
+The username can be inspected without changing the account or password:
+
+1. Reboot the VM.
+2. Hold **Shift** during BIOS-style startup, or press **Esc** repeatedly during
+   UEFI startup, until the GRUB menu appears.
+3. Select **Advanced options for Ubuntu**.
+4. Select the entry ending in **(recovery mode)**.
+5. Select **root - Drop to root shell prompt**.
+6. List normal interactive accounts:
+
+   ```bash
+   getent passwd | awk -F: '$3 >= 1000 && $3 < 65534 {print $1, $6}'
+   ```
+
+   For a simple installation, listing `/home` is also usually sufficient:
+
+   ```bash
+   ls -1 /home
+   ```
+
+7. Record the username, then run `reboot` and log in normally. These lookup
+   commands do not reset or expose the user's password.
+
 ## Step 7 - Verify networking and TUN support
 
 Run on each VM:
