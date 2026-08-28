@@ -56,6 +56,11 @@ UdpEndpoint UdpTransport::localEndpoint() const
     return m_socket.localEndpoint();
 }
 
+int UdpTransport::fd() const noexcept
+{
+    return m_socket.fd();
+}
+
 bool UdpTransport::hasPeer() const noexcept
 {
     return m_has_peer;

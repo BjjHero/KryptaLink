@@ -57,6 +57,8 @@ cleanly under automated integration tests.
 
 ## M4 - Cleartext point-to-point tunnel
 
+**Status:** In progress - awaiting privileged two-VM acceptance testing
+
 - Forward IP packets from TUN to UDP and from UDP back to TUN.
 - Configure interface addresses, routes, peer endpoints, and MTU.
 - Provide repeatable setup and teardown scripts.

@@ -78,6 +78,7 @@ public:
     void setReceiveTimeout(std::chrono::milliseconds timeout);
 
     [[nodiscard]] UdpEndpoint localEndpoint() const;
+    [[nodiscard]] int fd() const noexcept;
     [[nodiscard]] bool hasPeer() const noexcept;
 
     [[nodiscard]] std::size_t sendFrame(const VpnFrame &frame);

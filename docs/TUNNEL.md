@@ -1,0 +1,123 @@
+# KryptaLink Cleartext Tunnel
+
+This document describes the M4 cleartext IPv4 tunnel. It connects a Linux TUN
+packet device to the M3 UDP transport through the M2 frame protocol. It exists
+to prove packet capture, framing, transport, reconstruction, and routing before
+cryptography is introduced.
+
+**M4 traffic is not secure. Do not use this tunnel for sensitive data.**
+
+## Data path
+
+```text
+Linux route
+   |
+   v
+TUN interface
+   |
+   v
+IPv4 structural validation
+   |
+   v
+Data frame: session ID + sequence + IP packet
+   |
+   v
+connected UDP peer
+   |
+   v
+frame/session/IPv4 validation
+   |
+   v
+remote TUN interface
+   |
+   v
+remote Linux network stack
+```
+
+## Packet-device boundary
+
+`PacketDevice` is the small interface required by the forwarding loop: a
+pollable descriptor plus packet-preserving read and write operations.
+`TunDevice` is the production Linux implementation. Tests use an unprivileged
+Unix datagram socket pair that preserves the same one-read/one-packet behavior.
+
+This separation lets the forwarding state machine run under GCC, Clang, and
+sanitizers without requiring root or creating a host network interface.
+
+## Outbound path
+
+When TUN becomes readable, the runtime:
+
+1. Reads one complete packet into a 65,535-byte buffer.
+2. Rejects packets larger than the M2 1400-byte payload limit.
+3. Checks the IPv4 version, header length, and exact total length.
+4. Creates a `Data` frame with the configured nonzero session ID.
+5. Assigns a sequence starting at 1 and increasing for each outbound packet.
+6. Sends the frame through the connected UDP transport.
+
+The TUN MTU is configured to 1400 for the VM test, so ordinary kernel-generated
+packets should already fit. The larger read buffer prevents silent truncation if
+the interface is misconfigured.
+
+## Inbound path
+
+When UDP becomes readable, the runtime:
+
+1. Uses the M3 transport to reject truncated or malformed datagrams.
+2. Accepts only M2 `Data` frames.
+3. Requires the configured session ID.
+4. Structurally validates the IPv4 payload.
+5. Writes the complete packet into TUN.
+
+Session matching at M4 is routing context, not authentication. Sequence values
+are generated but replay and ordering enforcement belong to the encrypted data
+plane in M6.
+
+## Polling and shutdown
+
+One `poll()` loop watches both the TUN and UDP descriptors with a 100-millisecond
+bound. `SIGINT`, `SIGTERM`, explicit stop requests, and test predicates are
+observed between polls. Descriptor errors are fatal; invalid traffic is counted,
+dropped, and optionally reported without stopping the tunnel.
+
+## CLI
+
+```text
+kryptalink tunnel <tun-name> <local-port> <peer-ip> <peer-port> <session-id>
+```
+
+Example:
+
+```bash
+sudo ./build/kryptalink tunnel krypta0 51820 192.0.2.20 51820 424242
+```
+
+KryptaLink creates the TUN interface but deliberately does not alter host
+addresses or routes. In a second terminal, configure it with:
+
+```bash
+bash scripts/configure_tun.sh krypta0 10.77.0.1/30
+```
+
+The interface disappears automatically when the non-persistent TUN descriptor
+closes.
+
+## Drop categories and counters
+
+The runtime distinguishes oversized or invalid local packets from malformed,
+oversized, wrong-type, wrong-session, or invalid-IP peer traffic. Statistics
+separately count TUN reads, frames sent and received, TUN writes, both drop
+directions, and interrupted poll calls.
+
+## M4 boundaries
+
+- IPv4 only
+- One static peer
+- Cleartext payloads
+- No peer authentication
+- No replay or ordering enforcement
+- No retransmission or congestion control
+- Manual interface and route configuration
+
+These limitations are intentional. M5 and M6 replace the cleartext session with
+authenticated key establishment and an encrypted, replay-protected data plane.

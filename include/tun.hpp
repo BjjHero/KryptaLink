@@ -1,7 +1,11 @@
 #pragma once
 
+#include "packet_device.hpp"
 #include "unique_fd.hpp"
 
+#include <cstddef>
+#include <cstdint>
+#include <span>
 #include <string>
 
 /**
@@ -11,7 +15,7 @@
  * raw IP packets with user space. KryptaLink uses this interface
  * as the entry and exit point for encrypted VPN traffic.
  */
-class TunDevice
+class TunDevice final : public PacketDevice
 {
 public:
     /**
@@ -38,7 +42,12 @@ public:
     /**
      * @brief Returns the underlying file descriptor.
      */
-    [[nodiscard]] int fd() const noexcept;
+    [[nodiscard]] int fd() const noexcept override;
+
+    [[nodiscard]] std::size_t readPacket(
+        std::span<std::uint8_t> buffer) override;
+
+    void writePacket(std::span<const std::uint8_t> packet) override;
 
     /**
      * @brief Returns whether the interface owns an open descriptor.

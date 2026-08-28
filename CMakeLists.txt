@@ -36,7 +36,9 @@ endfunction()
 
 add_library(
     kryptalink_core
+    src/ipv4_packet.cpp
     src/tun.cpp
+    src/tunnel_runtime.cpp
     src/udp_socket.cpp
     src/udp_transport.cpp
     src/vpn_frame.cpp
@@ -84,4 +86,14 @@ if(BUILD_TESTING)
     kryptalink_enable_warnings(kryptalink_transport_tests)
 
     add_test(NAME udp_transport COMMAND kryptalink_transport_tests)
+
+    add_executable(
+        kryptalink_tunnel_tests
+        tests/tunnel_runtime_tests.cpp
+    )
+    target_link_libraries(kryptalink_tunnel_tests PRIVATE kryptalink_core)
+    kryptalink_enable_warnings(kryptalink_tunnel_tests)
+
+    add_test(NAME tunnel_runtime COMMAND kryptalink_tunnel_tests)
+    set_tests_properties(tunnel_runtime PROPERTIES TIMEOUT 10)
 endif()
