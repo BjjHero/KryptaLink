@@ -129,6 +129,7 @@ and prints a useful fatal-error message.
 ### Validation
 
 - GCC 15 build with all configured warnings treated as errors: passed.
+- Clang 21 build with all configured warnings treated as errors: passed.
 - Normal CTest run: passed.
 - AddressSanitizer and UndefinedBehaviorSanitizer build and tests: passed.
 - Synchronized localhost server/client test: passed.
@@ -137,7 +138,6 @@ and prints a useful fatal-error message.
 
 ### Limitations at this checkpoint
 
-- Clang is configured in CI but is not installed in the current WSL environment.
 - TUN creation itself is not exercised yet because that requires elevated Linux
   networking privileges.
 - The UDP demo has no VPN frame format, session concept, encryption, or packet
