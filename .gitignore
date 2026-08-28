@@ -20,7 +20,7 @@ compile_commands.json
 *.dll
 *.exe
 kryptalink
-kryptalink_tests
+kryptalink_*_tests
 
 # Editors and operating systems
 .idea/

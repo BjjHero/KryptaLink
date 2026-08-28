@@ -7,6 +7,8 @@ project(
     LANGUAGES CXX
 )
 
+set(CMAKE_CXX_EXTENSIONS OFF)
+
 option(KRYPTALINK_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 
 function(kryptalink_enable_warnings target)
@@ -36,6 +38,7 @@ add_library(
     kryptalink_core
     src/tun.cpp
     src/udp_socket.cpp
+    src/vpn_frame.cpp
 )
 
 target_include_directories(
@@ -45,7 +48,6 @@ target_include_directories(
 )
 
 target_compile_features(kryptalink_core PUBLIC cxx_std_20)
-set_target_properties(kryptalink_core PROPERTIES CXX_EXTENSIONS OFF)
 kryptalink_enable_warnings(kryptalink_core)
 
 add_executable(kryptalink src/main.cpp)
@@ -56,11 +58,20 @@ include(CTest)
 
 if(BUILD_TESTING)
     add_executable(
-        kryptalink_tests
+        kryptalink_system_tests
         tests/system_primitives_tests.cpp
     )
-    target_link_libraries(kryptalink_tests PRIVATE kryptalink_core)
-    kryptalink_enable_warnings(kryptalink_tests)
+    target_link_libraries(kryptalink_system_tests PRIVATE kryptalink_core)
+    kryptalink_enable_warnings(kryptalink_system_tests)
 
-    add_test(NAME kryptalink_tests COMMAND kryptalink_tests)
+    add_test(NAME system_primitives COMMAND kryptalink_system_tests)
+
+    add_executable(
+        kryptalink_frame_tests
+        tests/vpn_frame_tests.cpp
+    )
+    target_link_libraries(kryptalink_frame_tests PRIVATE kryptalink_core)
+    kryptalink_enable_warnings(kryptalink_frame_tests)
+
+    add_test(NAME vpn_frames COMMAND kryptalink_frame_tests)
 endif()

@@ -66,7 +66,7 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 - [x] Linux TUN interface
 - [x] UDP socket abstraction
 - [ ] UDP transport layer
-- [ ] VPN packet framing
+- [x] VPN packet framing
 - [ ] IP packet forwarding
 - [ ] Authenticated encryption (AES-256-GCM)
 - [ ] X25519 key exchange
@@ -90,18 +90,22 @@ KryptaLink
 │   ├── tun.hpp
 │   ├── udp_socket.hpp
 │   ├── udp_endpoint.hpp
-│   └── unique_fd.hpp
+│   ├── unique_fd.hpp
+│   └── vpn_frame.hpp
 │
 ├── docs
-│   └── DEVELOPMENT_LOG.md
+│   ├── DEVELOPMENT_LOG.md
+│   └── PROTOCOL.md
 │
 ├── src
 │   ├── main.cpp
 │   ├── tun.cpp
-│   └── udp_socket.cpp
+│   ├── udp_socket.cpp
+│   └── vpn_frame.cpp
 │
 ├── tests
-│   └── system_primitives_tests.cpp
+│   ├── system_primitives_tests.cpp
+│   └── vpn_frame_tests.cpp
 ├── CMakeLists.txt
 ├── ROADMAP.md
 └── README.md

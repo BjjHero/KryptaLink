@@ -32,6 +32,8 @@ their success and failure behavior is covered by automated tests.
 
 ## M2 - VPN packet protocol
 
+**Status:** Complete
+
 - Define a versioned binary frame containing message type, flags, session ID,
   sequence number, payload length, and payload.
 - Implement bounded serialization and parsing.
