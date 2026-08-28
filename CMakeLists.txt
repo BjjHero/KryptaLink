@@ -38,6 +38,7 @@ add_library(
     kryptalink_core
     src/tun.cpp
     src/udp_socket.cpp
+    src/udp_transport.cpp
     src/vpn_frame.cpp
 )
 
@@ -74,4 +75,13 @@ if(BUILD_TESTING)
     kryptalink_enable_warnings(kryptalink_frame_tests)
 
     add_test(NAME vpn_frames COMMAND kryptalink_frame_tests)
+
+    add_executable(
+        kryptalink_transport_tests
+        tests/udp_transport_tests.cpp
+    )
+    target_link_libraries(kryptalink_transport_tests PRIVATE kryptalink_core)
+    kryptalink_enable_warnings(kryptalink_transport_tests)
+
+    add_test(NAME udp_transport COMMAND kryptalink_transport_tests)
 endif()

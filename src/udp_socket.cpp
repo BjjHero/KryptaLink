@@ -75,19 +75,23 @@ std::size_t UdpSocket::send(const std::uint8_t *data, std::size_t length)
     return static_cast<std::size_t>(sent);
 }
 
-std::size_t UdpSocket::receive(std::uint8_t *buffer, std::size_t length)
+DatagramRead UdpSocket::receive(std::uint8_t *buffer, std::size_t length)
 {
-    const ssize_t received = ::recv(m_socket.get(), buffer, length, 0);
+    const ssize_t received = ::recv(m_socket.get(), buffer, length, MSG_TRUNC);
 
     if (received < 0)
     {
         throwSystemError("failed to receive UDP datagram");
     }
 
-    return static_cast<std::size_t>(received);
+    const std::size_t datagram_size = static_cast<std::size_t>(received);
+    return DatagramRead{
+        .datagram_size = datagram_size,
+        .truncated = datagram_size > length,
+    };
 }
 
-std::size_t UdpSocket::receiveFrom(
+DatagramRead UdpSocket::receiveFrom(
     std::uint8_t *buffer,
     std::size_t length,
     UdpEndpoint &sender)
@@ -98,7 +102,7 @@ std::size_t UdpSocket::receiveFrom(
         m_socket.get(),
         buffer,
         length,
-        0,
+        MSG_TRUNC,
         reinterpret_cast<sockaddr *>(&sender.address),
         &sender.length);
 
@@ -107,7 +111,11 @@ std::size_t UdpSocket::receiveFrom(
         throwSystemError("failed to receive UDP datagram");
     }
 
-    return static_cast<std::size_t>(received);
+    const std::size_t datagram_size = static_cast<std::size_t>(received);
+    return DatagramRead{
+        .datagram_size = datagram_size,
+        .truncated = datagram_size > length,
+    };
 }
 
 std::size_t UdpSocket::sendTo(

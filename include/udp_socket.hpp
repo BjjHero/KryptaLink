@@ -8,6 +8,12 @@
 #include <cstdint>
 #include <string>
 
+struct DatagramRead
+{
+    std::size_t datagram_size{0};
+    bool truncated{false};
+};
+
 /**
  * @brief RAII wrapper around a Linux UDP socket.
  *
@@ -71,8 +77,8 @@ public:
      *
      * @throws std::system_error on receive errors or timeout.
      */
-    [[nodiscard]] std::size_t receive(std::uint8_t *buffer,
-                                      std::size_t length);
+    [[nodiscard]] DatagramRead receive(std::uint8_t *buffer,
+                                       std::size_t length);
 
     /**
      * @brief Send a datagram to a remote endpoint.
@@ -88,9 +94,9 @@ public:
      *
      * @throws std::system_error on receive errors or timeout.
      */
-    [[nodiscard]] std::size_t receiveFrom(std::uint8_t *buffer,
-                                          std::size_t length,
-                                          UdpEndpoint &sender);
+    [[nodiscard]] DatagramRead receiveFrom(std::uint8_t *buffer,
+                                           std::size_t length,
+                                           UdpEndpoint &sender);
 
     /**
      * @brief Set the maximum time a receive call may block.

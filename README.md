@@ -65,7 +65,7 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 
 - [x] Linux TUN interface
 - [x] UDP socket abstraction
-- [ ] UDP transport layer
+- [x] UDP transport layer
 - [x] VPN packet framing
 - [ ] IP packet forwarding
 - [ ] Authenticated encryption (AES-256-GCM)
@@ -90,21 +90,25 @@ KryptaLink
 │   ├── tun.hpp
 │   ├── udp_socket.hpp
 │   ├── udp_endpoint.hpp
+│   ├── udp_transport.hpp
 │   ├── unique_fd.hpp
 │   └── vpn_frame.hpp
 │
 ├── docs
 │   ├── DEVELOPMENT_LOG.md
-│   └── PROTOCOL.md
+│   ├── PROTOCOL.md
+│   └── TRANSPORT.md
 │
 ├── src
 │   ├── main.cpp
 │   ├── tun.cpp
 │   ├── udp_socket.cpp
+│   ├── udp_transport.cpp
 │   └── vpn_frame.cpp
 │
 ├── tests
 │   ├── system_primitives_tests.cpp
+│   ├── udp_transport_tests.cpp
 │   └── vpn_frame_tests.cpp
 ├── CMakeLists.txt
 ├── ROADMAP.md
@@ -159,8 +163,8 @@ Run the client:
 Example output:
 
 ```text
-Listening on UDP port 51820...
-Received: Hello from KryptaLink!
+Sent framed datagram (50 bytes).
+Peer replied: Hello from KryptaLink!
 ```
 
 ---

@@ -45,6 +45,8 @@ by deterministic unit tests.
 
 ## M3 - UDP transport runtime
 
+**Status:** Complete
+
 - Introduce peer and transport abstractions.
 - Add packet dispatch, receive timeouts, and graceful shutdown.
 - Report actionable transport errors and useful diagnostic context.

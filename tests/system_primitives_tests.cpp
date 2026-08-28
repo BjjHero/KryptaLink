@@ -233,15 +233,43 @@ void test_udp_loopback_datagram()
 
     std::array<std::uint8_t, 64> buffer{};
     UdpEndpoint source_endpoint;
-    const std::size_t received = receiver.receiveFrom(
+    const DatagramRead received = receiver.receiveFrom(
         buffer.data(), buffer.size(), source_endpoint);
 
-    require(received == payload.size(),
+    require(received.datagram_size == payload.size(),
             "UDP loopback receive must preserve payload length");
+    require(!received.truncated,
+            "UDP loopback receive must report a complete datagram");
     require(std::equal(payload.begin(), payload.end(), buffer.begin()),
             "UDP loopback receive must preserve payload bytes");
     require(source_endpoint.address.sin_family == AF_INET,
             "UDP receive must report an IPv4 source endpoint");
+}
+
+void test_udp_reports_truncated_datagram_size()
+{
+    UdpSocket receiver;
+    receiver.bind(0);
+    receiver.setReceiveTimeout(std::chrono::seconds(1));
+
+    UdpEndpoint receiver_endpoint = receiver.localEndpoint();
+    receiver_endpoint.address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    UdpSocket sender;
+    const std::array<std::uint8_t, 16> payload{};
+    const std::size_t sent = sender.sendTo(
+        payload.data(), payload.size(), receiver_endpoint);
+    require(sent == payload.size(), "oversized test datagram must be sent");
+
+    std::array<std::uint8_t, 4> buffer{};
+    UdpEndpoint source_endpoint;
+    const DatagramRead received = receiver.receiveFrom(
+        buffer.data(), buffer.size(), source_endpoint);
+
+    require(received.truncated,
+            "a datagram larger than the buffer must report truncation");
+    require(received.datagram_size == payload.size(),
+            "a truncated read must preserve the full datagram size");
 }
 } // namespace
 
@@ -259,6 +287,7 @@ int main()
         test_udp_receive_timeout_is_reported();
         test_udp_move_operations_preserve_ownership();
         test_udp_loopback_datagram();
+        test_udp_reports_truncated_datagram_size();
     }
     catch (const std::exception &error)
     {

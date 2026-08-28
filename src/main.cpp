@@ -1,99 +1,139 @@
+#include "udp_transport.hpp"
+#include "vpn_frame.hpp"
+
 #include <chrono>
+#include <csignal>
 #include <cstddef>
+#include <cstdint>
 #include <cstdlib>
-#include <cstring>
+#include <exception>
 #include <iostream>
 #include <stdexcept>
 #include <string>
 
-#include <arpa/inet.h>
+namespace
+{
+constexpr std::uint16_t kServerPort = 51820;
+constexpr std::uint16_t kClientPort = 51821;
+constexpr std::uint64_t kDemoSessionId = 1;
 
-#include "udp_socket.hpp"
-#include "udp_endpoint.hpp"
+volatile std::sig_atomic_t g_stop_requested = 0;
 
-constexpr uint16_t VPN_PORT = 51820;
+void handleSignal(int) noexcept
+{
+    g_stop_requested = 1;
+}
+
+void printUsage(const char *program)
+{
+    std::cout << "Usage:\n";
+    std::cout << "  " << program << " server [client-ip]\n";
+    std::cout << "  " << program << " client <server-ip>\n";
+}
+
+[[nodiscard]] std::string payloadText(const kryptalink::VpnFrame &frame)
+{
+    return std::string(frame.payload.begin(), frame.payload.end());
+}
+
+void runServer(const std::string &client_address)
+{
+    kryptalink::UdpTransport transport(kServerPort);
+    transport.connectPeer(client_address, kClientPort);
+
+    g_stop_requested = 0;
+    std::signal(SIGINT, handleSignal);
+    std::signal(SIGTERM, handleSignal);
+
+    std::cout << "Listening for KryptaLink frames on UDP port "
+              << kServerPort << " from " << client_address << ':'
+              << kClientPort << "...\n";
+
+    transport.run(
+        [&transport](const kryptalink::VpnFrame &frame) {
+            std::cout << "Received frame: session=" << frame.session_id
+                      << " sequence=" << frame.sequence
+                      << " payload-bytes=" << frame.payload.size() << '\n';
+            std::cout << "Payload: " << payloadText(frame) << '\n';
+
+            static_cast<void>(transport.sendFrame(frame));
+        },
+        [](const kryptalink::TransportEvent &event) {
+            std::cerr << "Dropped "
+                      << kryptalink::transportEventName(event.kind)
+                      << " (bytes=" << event.datagram_size
+                      << "): " << event.detail << '\n';
+        },
+        [] { return g_stop_requested != 0; });
+
+    const kryptalink::TransportStats stats = transport.stats();
+    std::cout << "Server stopped: received=" << stats.received_frames
+              << " sent=" << stats.sent_frames
+              << " malformed=" << stats.malformed_frames
+              << " oversized=" << stats.oversized_datagrams << '\n';
+}
+
+void runClient(const std::string &server_address)
+{
+    kryptalink::UdpTransport transport(kClientPort);
+    transport.connectPeer(server_address, kServerPort);
+    transport.setReceiveTimeout(std::chrono::seconds(5));
+
+    const std::string message = "Hello from KryptaLink!";
+
+    kryptalink::VpnFrame frame;
+    frame.message_type = kryptalink::MessageType::Data;
+    frame.session_id = kDemoSessionId;
+    frame.sequence = 1;
+    frame.payload.assign(message.begin(), message.end());
+
+    const std::size_t sent = transport.sendFrame(frame);
+    std::cout << "Sent framed datagram (" << sent << " bytes).\n";
+
+    const kryptalink::TransportEvent event = transport.receiveOnce();
+
+    if (event.kind == kryptalink::TransportEventKind::Timeout)
+    {
+        throw std::runtime_error("timed out waiting for the peer response");
+    }
+
+    if (event.kind != kryptalink::TransportEventKind::Frame)
+    {
+        throw std::runtime_error(
+            std::string("peer returned ") +
+            kryptalink::transportEventName(event.kind) + ": " + event.detail);
+    }
+
+    if (*event.frame != frame)
+    {
+        throw std::runtime_error("peer response did not match the sent frame");
+    }
+
+    std::cout << "Peer replied: " << payloadText(*event.frame) << '\n';
+}
+} // namespace
 
 int main(int argc, char *argv[])
 {
     if (argc < 2)
     {
-        std::cout << "Usage:\n";
-        std::cout << "  " << argv[0] << " server\n";
-        std::cout << "  " << argv[0] << " client <server-ip>\n";
+        printUsage(argv[0]);
         return EXIT_FAILURE;
     }
 
-    std::string mode = argv[1];
+    const std::string mode = argv[1];
 
     try
     {
-        //------------------------------------------------------------
-        // Server
-        //------------------------------------------------------------
         if (mode == "server")
         {
-            UdpSocket socket;
-            socket.bind(VPN_PORT);
-
-            std::cout << "Listening on UDP port "
-                      << VPN_PORT
-                      << "...\n";
-
-            uint8_t buffer[2048]{};
-
-            while (true)
-            {
-                UdpEndpoint sender;
-
-                const std::size_t received =
-                    socket.receiveFrom(buffer,
-                                       sizeof(buffer),
-                                       sender);
-
-                if (received == 0)
-                    continue;
-
-                char ip[INET_ADDRSTRLEN];
-
-                inet_ntop(AF_INET,
-                          &sender.address.sin_addr,
-                          ip,
-                          sizeof(ip));
-
-                std::cout
-                    << "\nReceived "
-                    << received
-                    << " bytes from "
-                    << ip
-                    << ":"
-                    << ntohs(sender.address.sin_port)
-                    << '\n';
-
-                std::cout
-                    << "Payload: "
-                    << std::string(
-                           reinterpret_cast<char *>(buffer),
-                           static_cast<std::size_t>(received))
-                    << "\n";
-
-                // Echo the packet back to the sender.
-                const std::size_t echoed = socket.sendTo(
-                    buffer,
-                    received,
-                    sender);
-
-                if (echoed != received)
-                {
-                    throw std::runtime_error(
-                        "UDP socket sent a partial datagram");
-                }
-            }
+            const std::string client_address =
+                argc >= 3 ? argv[2] : "127.0.0.1";
+            runServer(client_address);
+            return EXIT_SUCCESS;
         }
 
-        //------------------------------------------------------------
-        // Client
-        //------------------------------------------------------------
-        else if (mode == "client")
+        if (mode == "client")
         {
             if (argc < 3)
             {
@@ -101,70 +141,17 @@ int main(int argc, char *argv[])
                 return EXIT_FAILURE;
             }
 
-            UdpSocket socket;
-            socket.setReceiveTimeout(std::chrono::seconds(5));
-
-            UdpEndpoint server;
-
-            server.address.sin_family = AF_INET;
-            server.address.sin_port = htons(VPN_PORT);
-
-            if (inet_pton(AF_INET,
-                          argv[2],
-                          &server.address.sin_addr) != 1)
-            {
-                std::cerr << "Invalid IP address.\n";
-                return EXIT_FAILURE;
-            }
-
-            const std::string message =
-                "Hello from KryptaLink!";
-
-            const std::size_t sent = socket.sendTo(
-                reinterpret_cast<const uint8_t *>(message.data()),
-                message.size(),
-                server);
-
-            if (sent != message.size())
-            {
-                throw std::runtime_error(
-                    "UDP socket sent a partial datagram");
-            }
-
-            std::cout << "Message sent.\n";
-
-            uint8_t buffer[2048]{};
-
-            UdpEndpoint sender;
-
-            const std::size_t received =
-                socket.receiveFrom(buffer,
-                                   sizeof(buffer),
-                                   sender);
-
-            if (received > 0)
-            {
-                std::cout
-                    << "Server replied: "
-                    << std::string(
-                           reinterpret_cast<char *>(buffer),
-                           static_cast<std::size_t>(received))
-                    << '\n';
-            }
-
+            runClient(argv[2]);
             return EXIT_SUCCESS;
         }
 
         std::cerr << "Unknown mode.\n";
+        printUsage(argv[0]);
         return EXIT_FAILURE;
     }
-    catch (const std::exception &e)
+    catch (const std::exception &error)
     {
-        std::cerr
-            << "Fatal error: "
-            << e.what()
-            << '\n';
-
+        std::cerr << "Fatal error: " << error.what() << '\n';
         return EXIT_FAILURE;
     }
 }
