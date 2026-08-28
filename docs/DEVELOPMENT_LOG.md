@@ -34,7 +34,7 @@ git switch main
 To return to the latest completed work:
 
 ```bash
-git switch milestone/m2-packet-framing
+git switch milestone/m3-udp-transport
 ```
 
 ## M0 - Project foundation
@@ -218,6 +218,101 @@ input surface available to an attacker.
   handshake state machines exist.
 - Frames are not encrypted, authenticated, or replay-protected.
 - No TUN packet forwarding occurs yet.
+
+## M3 - UDP transport runtime
+
+**Branch:** `milestone/m3-udp-transport`
+
+**Checkpoint:** `d6e2a56` (`feat: add single-peer UDP transport runtime`)
+
+### Problem
+
+M2 could convert a frame to bytes and parse it again, but it did not connect
+that protocol to a real peer or provide a long-running receive loop. The raw UDP
+demo accepted arbitrary senders, silently depended on buffer sizing, and had no
+structured distinction between routine timeouts, malformed traffic, oversized
+datagrams, or fatal socket failures.
+
+The runtime also needed a bounded way to stop. A permanently blocking receive
+would prevent a process from responding promptly to a shutdown request.
+
+### Changes
+
+- Added `UdpTransport`, a connected point-to-point transport for one configured
+  numeric IPv4 peer and nonzero UDP port.
+- Connected M2 serialization and parsing to real UDP send and receive paths.
+- Used Linux `MSG_TRUNC` reporting to detect an oversized datagram before
+  parsing its incomplete buffer contents.
+- Added transport events for frames, timeouts, interrupted calls, malformed
+  frames, and oversized datagrams.
+- Added frame and diagnostic callbacks to the receive loop.
+- Added atomic counters for sent, received, malformed, oversized, timed-out, and
+  interrupted operations.
+- Added atomic and predicate-based graceful stop controls.
+- Required a positive receive polling interval so shutdown cannot be blocked by
+  an unbounded receive.
+- Changed the CLI demonstration to exchange complete versioned `VpnFrame`
+  datagrams between fixed local peer ports.
+- Added signal-safe `SIGINT` and `SIGTERM` handling to the server demonstration.
+- Added `docs/TRANSPORT.md` as the transport architecture and behavior
+  specification.
+
+### Why connected UDP
+
+The first VPN topology has one statically configured peer at each end. Calling
+`connect()` on a UDP socket does not create a stream, but it lets the kernel
+filter incoming datagrams to the configured source address and port. This is a
+simple and appropriate boundary for M3.
+
+Connected UDP filtering is not authentication. An attacker may still observe,
+alter, or potentially spoof network traffic. Peer identity is established
+cryptographically in M5.
+
+### Receive and dispatch behavior
+
+The transport receives into a buffer exactly as large as the maximum M2 frame.
+Linux reports the original datagram size even if the buffer was too small. An
+oversized datagram is classified and dropped without parsing. Complete
+datagrams pass to `parseFrame()`; valid frames reach the frame callback, while
+parser failures reach only the optional diagnostic callback.
+
+Expected timeout and interruption conditions become events so the run loop can
+continue. Unexpected socket failures remain exceptions and stop the loop rather
+than being hidden.
+
+### Graceful shutdown
+
+The default receive poll interval is 100 milliseconds. Between polls, `run()`
+checks both its atomic stop request and an optional external predicate. The CLI
+signal handler only writes a `sig_atomic_t` flag; allocation, logging, frame
+processing, and socket operations remain outside the signal handler.
+
+### Validation
+
+- GCC 15 strict C++20 build with warnings treated as errors: passed.
+- Clang 21 strict C++20 build with warnings treated as errors: passed.
+- AddressSanitizer and UndefinedBehaviorSanitizer build and tests: passed.
+- Three CTest groups covering primitives, frames, and transport: passed.
+- Transport tests covered missing peer configuration, nonzero peer ports,
+  two-peer exchange, timeout classification, truncation, malformed traffic,
+  oversized traffic, continued dispatch after bad input, statistics, stop
+  requests, and filtering of unrelated senders.
+- The transport suite passed 100 consecutive repetitions.
+- The real CLI exchanged a 50-byte frame carrying the 22-byte demonstration
+  payload and verified every echoed field and byte.
+- A controlled `SIGTERM` stopped the server cleanly and produced accurate final
+  counters: one received frame, one sent frame, zero malformed frames, and zero
+  oversized datagrams.
+
+### Limitations at this checkpoint
+
+- Connected UDP peer filtering is not cryptographic peer authentication.
+- Session IDs and sequence values are carried but not yet enforced.
+- Traffic remains cleartext and has no replay protection.
+- The transport does not provide retransmission or congestion control.
+- TUN packet forwarding, routes, and interface configuration begin in M4.
+- The current CLI ports are demonstration constants; general configuration is
+  introduced in M7.
 
 ## Documentation standard for future milestones
 
