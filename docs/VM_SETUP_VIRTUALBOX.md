@@ -71,6 +71,35 @@ Do not install an image whose checksum differs.
    same host-only network.
 10. Leave **Cable Connected** enabled on both adapters.
 
+### If Adapter 2 is not visible
+
+Adapter 2 is not offered in the initial **Create Virtual Machine** wizard. First
+finish creating the VM, then:
+
+1. Shut the VM down completely. Do not leave it running, paused, or in a saved
+   state.
+2. Return to the main VirtualBox Manager window.
+3. Select `KryptaLink-A` in the VM list.
+4. Open **Settings > Network**.
+5. Select the **Adapter 2** tab, check **Enable Network Adapter**, and set
+   **Attached to** to **Host-Only Adapter**.
+
+If **Host-Only Adapter** is absent from the **Attached to** list, create the
+host-only network first:
+
+1. Close the VM settings window.
+2. In VirtualBox Manager open **File > Tools > Network**. Some VirtualBox
+   layouts show **Tools > Network** in the left sidebar instead.
+3. Open **Host-only Networks** and select **Create**.
+4. Leave its DHCP server enabled so the host and both VMs receive addresses
+   automatically.
+5. Return to the powered-off VM's **Settings > Network > Adapter 2** and select
+   the newly created host-only adapter.
+
+Repeat the Adapter 2 selection for `KryptaLink-B`, choosing the same host-only
+network. This is a virtual network card; the Windows computer does not need a
+second physical Ethernet adapter.
+
 ## Step 4 - Install Ubuntu on VM A
 
 1. Start `KryptaLink-A` and boot from the ISO.
