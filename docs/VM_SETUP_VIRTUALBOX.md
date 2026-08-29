@@ -202,20 +202,116 @@ Use a dedicated Ed25519 key on the Windows development machine. Never send the
 private key or its contents in chat. Install only its public key in the normal
 user's `~/.ssh/authorized_keys` file on each VM.
 
-Then verify from PowerShell:
+### 8.1 Check the Windows SSH client
+
+Open PowerShell and run:
 
 ```powershell
-ssh -i "C:\path\to\dedicated_key" <USER>@<VM_A_HOST_ONLY_IP> hostname
-ssh -i "C:\path\to\dedicated_key" <USER>@<VM_B_HOST_ONLY_IP> hostname
+ssh -V
+ssh-keygen -?
 ```
 
-The expected outputs are `krypta-a` and `krypta-b` respectively. On first
-connection, compare the SSH fingerprint shown by the client with the VM's
-fingerprint before accepting it:
+An OpenSSH version and the `ssh-keygen` usage text confirm that the Windows
+OpenSSH Client is installed. If either command is missing, stop and install the
+Windows **OpenSSH Client** optional feature before continuing.
+
+### 8.2 Generate a dedicated key
+
+Run in PowerShell:
+
+```powershell
+$KryptaKeyDirectory = Join-Path $env:USERPROFILE ".ssh"
+$KryptaKeyPath = Join-Path $KryptaKeyDirectory "kryptalink_vm_lab"
+New-Item -ItemType Directory -Force -Path $KryptaKeyDirectory | Out-Null
+ssh-keygen -t ed25519 -a 100 -f $KryptaKeyPath -C "kryptalink-vm-lab"
+```
+
+`ssh-keygen` asks for a passphrase. A passphrase is safer, but it must be
+unlocked interactively for later automated connections. For this isolated,
+host-only lab, an empty passphrase is acceptable only if this is a new,
+dedicated temporary key and it will not be reused elsewhere. Press Enter twice
+to use an empty passphrase.
+
+The command creates two different files:
+
+- `kryptalink_vm_lab` is the private key. Never display, copy into chat, email,
+  or commit this file.
+- `kryptalink_vm_lab.pub` is the public key. This is the only key content that
+  is installed on the VMs.
+
+Confirm both files exist and display only the public-key fingerprint:
+
+```powershell
+Get-Item -LiteralPath $KryptaKeyPath
+Get-Item -LiteralPath "$KryptaKeyPath.pub"
+ssh-keygen -lf "$KryptaKeyPath.pub"
+```
+
+### 8.3 Record each VM's SSH host fingerprint
+
+At the local VirtualBox console of each VM, run:
 
 ```bash
 sudo ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub
 ```
+
+Record which SHA-256 fingerprint belongs to `krypta-a` and which belongs to
+`krypta-b`. A host fingerprint identifies the VM server; it is different from
+the client key generated in the previous step.
+
+### 8.4 Install the public key on VM A
+
+In the same PowerShell window, replace the example values with the Step 7
+host-only address and the recovered Ubuntu username:
+
+```powershell
+$KryptaVmA = "192.168.56.101"
+$KryptaUserA = "your-ubuntu-username"
+Get-Content -Raw -LiteralPath "$KryptaKeyPath.pub" |
+    ssh "${KryptaUserA}@${KryptaVmA}" 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'
+```
+
+On the first connection, SSH displays the server fingerprint. Compare it with
+the `krypta-a` fingerprint recorded at its VirtualBox console. Type `yes` only
+when it matches, then enter the normal VM user's password. The password is used
+only for this initial public-key installation and must not be sent in chat.
+
+Run the command only once. Repeating it appends a duplicate public-key line.
+
+### 8.5 Install the public key on VM B
+
+Repeat with VM B's values:
+
+```powershell
+$KryptaVmB = "192.168.56.102"
+$KryptaUserB = "your-ubuntu-username"
+Get-Content -Raw -LiteralPath "$KryptaKeyPath.pub" |
+    ssh "${KryptaUserB}@${KryptaVmB}" 'umask 077; mkdir -p ~/.ssh; cat >> ~/.ssh/authorized_keys'
+```
+
+Compare the first-connection fingerprint with the fingerprint recorded locally
+on `krypta-b`, then enter VM B's normal user password.
+
+### 8.6 Verify key-only access
+
+Verify both connections from PowerShell:
+
+```powershell
+ssh -o PasswordAuthentication=no -i $KryptaKeyPath "${KryptaUserA}@${KryptaVmA}" hostname
+ssh -o PasswordAuthentication=no -i $KryptaKeyPath "${KryptaUserB}@${KryptaVmB}" hostname
+```
+
+The expected outputs are `krypta-a` and `krypta-b` respectively. The
+`PasswordAuthentication=no` option proves that the key works instead of
+silently falling back to a password.
+
+Finally, print the path that must be supplied for the acceptance test:
+
+```powershell
+$KryptaKeyPath
+```
+
+Send the resulting path, but never the private key or its contents.
 
 ## Step 9 - Take clean snapshots
 
