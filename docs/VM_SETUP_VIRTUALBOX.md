@@ -354,6 +354,69 @@ is not running. It does not mean the key or passphrase is invalid. If Windows
 rejects `Set-Service` or `Start-Service`, record the exact error and stop rather
 than changing unrelated services.
 
+### 8.8 Reset only the dedicated lab key
+
+Use this procedure to replace `kryptalink_vm_lab` with a new key that has no
+passphrase. It must not delete or modify any other SSH identity.
+
+If the old public key was already installed, log into each VM with its normal
+username and password. Back up `authorized_keys`, then remove only the line
+whose comment is `kryptalink-vm-lab`:
+
+```bash
+test -f ~/.ssh/authorized_keys && \
+  cp ~/.ssh/authorized_keys ~/.ssh/authorized_keys.before-kryptalink-reset
+sed -i '/ kryptalink-vm-lab$/d' ~/.ssh/authorized_keys
+```
+
+In Windows PowerShell, resolve and verify the exact dedicated-key paths:
+
+```powershell
+$KryptaKeyPath = [System.IO.Path]::GetFullPath(
+    (Join-Path $env:USERPROFILE ".ssh\kryptalink_vm_lab")
+)
+$KryptaPublicKeyPath = "$KryptaKeyPath.pub"
+$KryptaExpectedPath = [System.IO.Path]::GetFullPath(
+    "C:\Users\Lee\.ssh\kryptalink_vm_lab"
+)
+
+if ($KryptaKeyPath -ne $KryptaExpectedPath) {
+    throw "Refusing unexpected key path: $KryptaKeyPath"
+}
+
+Get-Item -LiteralPath $KryptaKeyPath, $KryptaPublicKeyPath
+```
+
+Confirm the two displayed files are exactly `kryptalink_vm_lab` and
+`kryptalink_vm_lab.pub`. Remove the old private key from the running agent,
+then delete only that verified pair:
+
+```powershell
+ssh-add -d $KryptaKeyPath
+Remove-Item -LiteralPath $KryptaKeyPath
+Remove-Item -LiteralPath $KryptaPublicKeyPath
+```
+
+If `ssh-add -d` says the identity is not present, the file deletion may still
+continue. Confirm that only the dedicated pair is gone:
+
+```powershell
+Test-Path -LiteralPath $KryptaKeyPath
+Test-Path -LiteralPath $KryptaPublicKeyPath
+```
+
+Both results should be `False`. Generate the replacement:
+
+```powershell
+ssh-keygen -t ed25519 -a 100 -f $KryptaKeyPath -C "kryptalink-vm-lab"
+```
+
+At `Enter passphrase`, press Enter without typing. At `Enter same passphrase
+again`, press Enter again. Then repeat Steps 8.3 through 8.6 to verify host
+fingerprints, install the new public key, and test key-only access. A key with
+no passphrase does not need to be loaded with `ssh-add`; later SSH commands can
+read it directly using `-i $KryptaKeyPath`.
+
 ## Step 9 - Take clean snapshots
 
 Shut down both VMs. In VirtualBox, take a snapshot of each named
