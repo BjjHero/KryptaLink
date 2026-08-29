@@ -313,6 +313,47 @@ $KryptaKeyPath
 
 Send the resulting path, but never the private key or its contents.
 
+### 8.7 Load a passphrase-protected key into Windows SSH Agent
+
+If the dedicated key has a passphrase, do not disclose it. Load the key into
+Windows SSH Agent so later SSH commands can use the unlocked key without
+receiving the passphrase.
+
+First inspect the service in a normal PowerShell window:
+
+```powershell
+Get-Service -Name ssh-agent
+```
+
+If it is stopped or disabled, open **PowerShell as Administrator** and run:
+
+```powershell
+Set-Service -Name ssh-agent -StartupType Manual
+Start-Service -Name ssh-agent
+Get-Service -Name ssh-agent
+```
+
+Close the Administrator window. In the normal PowerShell window, load the key:
+
+```powershell
+$KryptaKeyPath = Join-Path $env:USERPROFILE ".ssh\kryptalink_vm_lab"
+ssh-add $KryptaKeyPath
+```
+
+Enter the passphrase only at the local prompt. The exact filename is
+`kryptalink_vm_lab`; do not insert backslashes before its underscores.
+
+Confirm the agent holds the key:
+
+```powershell
+ssh-add -l
+```
+
+`Error connecting to agent: No such file or directory` means the agent service
+is not running. It does not mean the key or passphrase is invalid. If Windows
+rejects `Set-Service` or `Start-Service`, record the exact error and stop rather
+than changing unrelated services.
+
 ## Step 9 - Take clean snapshots
 
 Shut down both VMs. In VirtualBox, take a snapshot of each named
