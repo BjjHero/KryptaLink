@@ -118,6 +118,13 @@ second physical Ethernet adapter.
 9. Complete installation, reboot, and eject the ISO if VirtualBox does not do
    so automatically.
 
+Keep Ubuntu login names simple and portable: lowercase letters and numbers,
+with a dash or underscore when separation is needed. Ubuntu 24.04's default
+`adduser` policy does not accept a period without an override. For example,
+keep `userb`, or use `user-b`; do not rename it to `user.b`. The VM hostname
+`krypta-b` already provides the visible peer identity, and VM A and VM B do not
+need matching login-name formats.
+
 ## Step 5 - Create VM B
 
 Repeat Steps 3 and 4 using:
