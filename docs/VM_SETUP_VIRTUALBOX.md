@@ -196,6 +196,38 @@ From VM B:
 ping -c 4 <VM_A_HOST_ONLY_IP>
 ```
 
+### Copy and paste with an Ubuntu Server VM
+
+Ubuntu Server uses a text-only Linux console. VirtualBox shared clipboard
+requires Guest Additions and a graphical Linux clipboard service, so selecting
+**Devices > Shared Clipboard > Bidirectional** does not provide normal clipboard
+paste at this server console. Do not install a desktop environment merely to
+copy commands; it adds substantial size and is unrelated to the VPN test.
+
+Instead, type this short command at the VM console to obtain its host-only IP:
+
+```bash
+ip -4 -brief address
+```
+
+Then connect from Windows PowerShell using the normal VM password:
+
+```powershell
+ssh <USER>@<VM_HOST_ONLY_IP>
+```
+
+After login, the PowerShell or Windows Terminal window is the VM shell. Paste
+commands there with **Ctrl+V** in Windows Terminal or right-click in the classic
+PowerShell console. This needs no VirtualBox Guest Additions. Exit the remote
+shell with:
+
+```bash
+exit
+```
+
+Once Step 8 installs the dedicated key, use `ssh -i` instead of password
+authentication as documented below.
+
 ## Step 8 - Prepare SSH access
 
 Use a dedicated Ed25519 key on the Windows development machine. Never send the
