@@ -2,7 +2,9 @@
 
 KryptaLink is a low-level VPN and secure networking project built from scratch in modern C++. Its objective is to implement a secure end-to-end communication tunnel using a Linux TUN virtual network interface, a custom UDP transport layer, and modern cryptographic protocols.
 
-The current implementation provides the foundation of the VPN architecture, including a Linux TUN interface and a modular UDP networking layer. Future milestones will introduce packet forwarding, authenticated encryption, secure key exchange, and multi-client support.
+The current implementation provides a tested cleartext point-to-point IPv4
+tunnel over Linux TUN and UDP. Future milestones introduce authenticated
+sessions, encrypted packet transport, configuration, and multi-client support.
 
 ---
 
@@ -23,16 +25,16 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
                 |      TUN Interface    |  ✓ Implemented
                 +-----------+-----------+
                             |
-                    Packet Processing    (Planned)
+                    Packet Processing    (Implemented)
                             |
                     Encryption Layer     (Planned)
                   (AES-GCM / ChaCha20)
                             |
-                    UDP Transport Layer  (In Progress)
+                    UDP Transport Layer  (Implemented)
                             |
                   ======== Internet ========
                             |
-                    UDP Transport Layer  (In Progress)
+                    UDP Transport Layer  (Implemented)
                             |
                     Decryption Layer     (Planned)
                             |
@@ -54,6 +56,7 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 - Linux TUN virtual network interface
 - Modular UDP socket abstraction
 - UDP client/server communication
+- Bidirectional cleartext IPv4 packet forwarding through TUN
 - Modern C++20 codebase
 - Layered networking architecture
 - RAII-based resource management
@@ -67,7 +70,7 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 - [x] UDP socket abstraction
 - [x] UDP transport layer
 - [x] VPN packet framing
-- [ ] IP packet forwarding
+- [x] IP packet forwarding
 - [ ] Authenticated encryption (AES-256-GCM)
 - [ ] X25519 key exchange
 - [ ] HKDF session key derivation
@@ -102,6 +105,7 @@ KryptaLink
 │   ├── PROTOCOL.md
 │   ├── TRANSPORT.md
 │   ├── TUNNEL.md
+│   ├── VM_ACCEPTANCE_LOG.md
 │   ├── VM_SETUP_VIRTUALBOX.md
 │   └── VM_TESTING.md
 │
@@ -135,6 +139,8 @@ decisions, tests, and rollback point, see
 For the M4 privileged acceptance environment, follow the documented
 [VirtualBox VM setup](docs/VM_SETUP_VIRTUALBOX.md) and then the
 [two-VM tunnel test plan](docs/VM_TESTING.md).
+The completed run and its exact evidence are in the
+[M4 acceptance record](docs/VM_ACCEPTANCE_LOG.md).
 
 ---
 

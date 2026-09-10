@@ -34,11 +34,11 @@ git switch main
 To return to the latest completed work:
 
 ```bash
-git switch milestone/m3-udp-transport
+git switch milestone/m4-cleartext-tunnel
 ```
 
-The active M4 pre-VM checkpoint is on `milestone/m4-cleartext-tunnel`. M4 is
-not complete until its privileged two-VM acceptance test passes.
+M4's two-VM acceptance evidence is recorded in
+`docs/VM_ACCEPTANCE_LOG.md`.
 
 ## M0 - Project foundation
 
@@ -317,14 +317,15 @@ processing, and socket operations remain outside the signal handler.
 - The current CLI ports are demonstration constants; general configuration is
   introduced in M7.
 
-## M4 - Cleartext TUN tunnel (pre-VM checkpoint)
+## M4 - Cleartext TUN tunnel
 
 **Branch:** `milestone/m4-cleartext-tunnel`
 
-**Code checkpoint:** `40977df` (`feat: add cleartext TUN tunnel runtime`)
+**Initial code checkpoint:** `40977df` (`feat: add cleartext TUN tunnel runtime`)
 
-**Status:** Implementation and unprivileged validation complete; privileged
-two-VM acceptance testing remains required.
+**Accepted implementation checkpoint:** `9179e93f024a`
+
+**Status:** Complete
 
 ### Problem
 
@@ -375,16 +376,26 @@ routes, permissions, and real network path.
   IPv4 packets, missing dependencies, and pre-requested shutdown.
 - The CLI rejected a zero session ID before attempting privileged TUN creation.
 
-### Remaining acceptance gate
+### Privileged two-VM acceptance
 
-Run two Ubuntu Server virtual machines with `/dev/net/tun`, build and test the
-same checkpoint on both, configure `10.77.0.1/30` and `10.77.0.2/30`, run the
-tunnel peers over UDP port 51820 with session ID 424242, and verify bidirectional
-ping. Exact preparation, execution, evidence, and cleanup commands are recorded
-in `docs/VM_TESTING.md`.
+The project owner approved SSH and privileged TUN operations. Checkpoint
+`9179e93f024a` was transferred directly, without GitHub, to two Ubuntu 24.04
+VirtualBox VMs. It passed strict GCC 13 and Clang 18 builds and all four test
+groups on both machines.
 
-This gate requires the project owner's explicit SSH and `sudo` approval. M4
-must remain marked in progress until the result is recorded.
+The peers used `10.77.0.1/30` and `10.77.0.2/30` over connected UDP port 51820
+with session ID 424242. Concurrent ten-packet pings passed in both directions
+with zero loss. Each peer stopped with 20 TUN reads, 20 sent frames, 20 received
+frames, 20 TUN writes, and zero local or peer drops. After `SIGTERM`, both TUN
+interfaces and UDP sessions disappeared.
+
+The first run exposed Linux-generated IPv6 link-local traffic on the IPv4-only
+TUN. The helper now disables IPv6 only on that interface before it is brought
+up. The VM transfer also exposed Windows CRLF conversion in Git archives; a
+`.gitattributes` policy now guarantees LF shell scripts. Both corrections were
+revalidated from the actual transferred archive. Full commands, intermediate
+observations, timings, counters, and cleanup evidence are recorded in
+`docs/VM_ACCEPTANCE_LOG.md`.
 
 ### Limitations at this checkpoint
 
@@ -395,7 +406,6 @@ must remain marked in progress until the result is recorded.
   payloads only.
 - Interface addresses and routes are configured externally rather than by the
   process.
-- Real TUN behavior and cross-host forwarding have not yet been accepted.
 
 ## Documentation standard for future milestones
 

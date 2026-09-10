@@ -57,7 +57,7 @@ cleanly under automated integration tests.
 
 ## M4 - Cleartext point-to-point tunnel
 
-**Status:** In progress - awaiting privileged two-VM acceptance testing
+**Status:** Complete
 
 - Forward IP packets from TUN to UDP and from UDP back to TUN.
 - Configure interface addresses, routes, peer endpoints, and MTU.
@@ -68,10 +68,15 @@ cleanly under automated integration tests.
 ask the project owner for approval to use Linux or WSL network namespaces,
 `/dev/net/tun`, routes, and the required `CAP_NET_ADMIN` or `sudo` access.
 
+**Gate result:** approved and passed on two Ubuntu 24.04 VirtualBox VMs on
+2026-09-10. See `docs/VM_ACCEPTANCE_LOG.md` for the complete evidence.
+
 **Done when:** traffic crosses both directions through two TUN interfaces and
 all privileged test resources are removed even after failure.
 
 ## M5 - Authenticated secure sessions
+
+**Status:** Next
 
 - Use a maintained cryptographic library; do not implement primitives locally.
 - Authenticate peer identities and exchange ephemeral X25519 keys.
