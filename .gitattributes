@@ -1,0 +1,2 @@
+# Keep Linux-executed shell scripts usable in Windows checkouts and archives.
+*.sh text eol=lf
