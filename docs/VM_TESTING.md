@@ -43,6 +43,7 @@ The actual underlay addresses will be supplied by the project owner.
 | TUN address | `10.77.0.1/30` | `10.77.0.2/30` |
 | Session ID | `424242` | `424242` |
 | TUN MTU | `1400` | `1400` |
+| IPv6 on TUN | Disabled | Disabled |
 
 ## Source transfer without GitHub
 
@@ -127,6 +128,10 @@ M4 passes when:
 4. `SIGTERM` or Ctrl+C stops each process cleanly.
 5. `krypta0` disappears after each process exits.
 6. No permanent host routes, firewall rules, or interfaces remain.
+
+The configuration helper disables IPv6 only on `krypta0` before bringing the
+interface up. This prevents Linux-generated IPv6 link-local control traffic
+from appearing as invalid packets in the deliberately IPv4-only M4 runtime.
 
 ## Failure evidence
 

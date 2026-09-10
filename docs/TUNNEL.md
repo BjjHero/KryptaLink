@@ -59,6 +59,13 @@ The TUN MTU is configured to 1400 for the VM test, so ordinary kernel-generated
 packets should already fit. The larger read buffer prevents silent truncation if
 the interface is misconfigured.
 
+Because M4 accepts IPv4 payloads only, `scripts/configure_tun.sh` disables IPv6
+on the individual TUN interface before bringing it up. Otherwise Linux assigns
+an IPv6 link-local address and generates IPv6 control packets, which the strict
+IPv4 validator correctly rejects but which add irrelevant drop diagnostics to
+an IPv4-only acceptance run. This setting is interface-scoped and disappears
+with the non-persistent TUN device.
+
 ## Inbound path
 
 When UDP becomes readable, the runtime:

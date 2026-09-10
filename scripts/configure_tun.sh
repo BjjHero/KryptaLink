@@ -19,6 +19,10 @@ if ! ip link show dev "$interface" >/dev/null 2>&1; then
     exit 1
 fi
 
+# M4 accepts IPv4 payloads only. Disable IPv6 before bringing the link up so
+# Linux does not generate link-local IPv6 control packets that the runtime must
+# classify and drop as unsupported traffic.
+sudo sysctl -q -w "net.ipv6.conf.${interface}.disable_ipv6=1"
 sudo ip address replace "$address" dev "$interface"
 sudo ip link set dev "$interface" mtu 1400 up
 
