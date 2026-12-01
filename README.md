@@ -1,207 +1,57 @@
 # KryptaLink
 
-KryptaLink is a low-level VPN and secure networking project built from scratch in modern C++. Its objective is to implement a secure end-to-end communication tunnel using a Linux TUN virtual network interface, a custom UDP transport layer, and modern cryptographic protocols.
+KryptaLink is a C++20 project building a point-to-point IPv4 VPN over Linux
+TUN and UDP. Its first release targets two statically configured Linux peers.
 
-The current implementation provides a tested cleartext point-to-point IPv4
-tunnel over Linux TUN and UDP and a library for authenticated DTLS sessions.
-The next milestone connects session keys to encrypted packet transport.
+**Project status.** M0 through M5 are complete. M6 is in progress. The
+`secure-tunnel` command authenticates the peer with mutual DTLS and uses the
+resulting directional keys for AES-256-GCM packet protection. The forwarding
+path has automated loopback coverage. Privileged encrypted TUN validation on
+two Linux peers is the remaining M6 acceptance step.
 
----
+## Milestones
 
-## Architecture
+| Milestone | Status | Outcome |
+|---|---|---|
+| M0 · Foundation | Complete | CMake builds, compiler warnings, and CI |
+| M1 · System primitives | Complete | Owned descriptors and reliable TUN and UDP handling |
+| M2 · Packet protocol | Complete | Versioned frames with strict parsing |
+| M3 · UDP transport | Complete | Connected UDP exchange and graceful shutdown |
+| M4 · Cleartext tunnel | Complete | Bidirectional IPv4 forwarding verified on two Ubuntu VMs |
+| M5 · Authenticated sessions | Complete | Peer certificate authentication and directional key agreement demonstrated between VMs |
+| M6 · Encrypted data plane | In progress | AES-256-GCM records and replay checks integrated. Privileged encrypted TUN validation remains. |
+| M7 · Configuration and operations | Planned | Operator configuration and least-privilege setup |
+| M8 · Multi-client server | Planned | Concurrent peers with isolated sessions |
+| M9 · v1.0 release hardening | Planned | Fuzzing, performance checks, packaging, and security review |
 
-KryptaLink follows a layered architecture inspired by modern VPN implementations. Network packets are captured from a Linux TUN interface, processed by the VPN protocol, encrypted, transported over UDP, and reconstructed on the remote endpoint.
+See the [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md)
+for acceptance criteria and validation evidence.
 
-```text
-                +-----------------------+
-                |    User Application   |
-                +-----------+-----------+
-                            |
-                       IP Packets
-                            |
-                    Linux Networking
-                            |
-                +-----------v-----------+
-                |      TUN Interface    |  ✓ Implemented
-                +-----------+-----------+
-                            |
-                    Packet Processing    (Implemented)
-                            |
-                    Encryption Layer     (Planned)
-                  (AES-GCM / ChaCha20)
-                            |
-                    UDP Transport Layer  (Implemented)
-                            |
-                  ======== Internet ========
-                            |
-                    UDP Transport Layer  (Implemented)
-                            |
-                    Decryption Layer     (Planned)
-                            |
-                +-----------v-----------+
-                |      TUN Interface    |
-                +-----------+-----------+
-                            |
-                       IP Packets
-                            |
-                +-----------v-----------+
-                |    User Application   |
-                +-----------------------+
-```
+## Build and test
 
----
-
-## Current Capabilities
-
-- Linux TUN virtual network interface
-- Modular UDP socket abstraction
-- UDP client/server communication
-- Bidirectional cleartext IPv4 packet forwarding through TUN
-- Modern C++20 codebase
-- Layered networking architecture
-- RAII-based resource management
-- Automated system-primitive and UDP loopback tests
-
----
-
-## Roadmap
-
-- [x] Linux TUN interface
-- [x] UDP socket abstraction
-- [x] UDP transport layer
-- [x] VPN packet framing
-- [x] IP packet forwarding
-- [ ] Authenticated encryption (AES-256-GCM)
-- [x] X25519 key exchange
-- [x] HKDF session key derivation
-- [ ] Replay protection
-- [ ] Multi-client support
-- [ ] Configuration system
-- [ ] Logging
-- [x] Unit testing
-- [x] Continuous Integration (GitHub Actions)
-
----
-
-## Project Structure
-
-```text
-KryptaLink
-├── .github/workflows
-│   └── ci.yml
-├── include
-│   ├── ipv4_packet.hpp
-│   ├── packet_device.hpp
-│   ├── tun.hpp
-│   ├── tunnel_runtime.hpp
-│   ├── udp_socket.hpp
-│   ├── udp_endpoint.hpp
-│   ├── udp_transport.hpp
-│   ├── unique_fd.hpp
-│   └── vpn_frame.hpp
-│
-├── docs
-│   ├── DEVELOPMENT_LOG.md
-│   ├── PROTOCOL.md
-│   ├── TRANSPORT.md
-│   ├── TUNNEL.md
-│   ├── VM_ACCEPTANCE_LOG.md
-│   ├── VM_SETUP_VIRTUALBOX.md
-│   └── VM_TESTING.md
-│
-├── src
-│   ├── ipv4_packet.cpp
-│   ├── main.cpp
-│   ├── tun.cpp
-│   ├── tunnel_runtime.cpp
-│   ├── udp_socket.cpp
-│   ├── udp_transport.cpp
-│   └── vpn_frame.cpp
-│
-├── tests
-│   ├── system_primitives_tests.cpp
-│   ├── tunnel_runtime_tests.cpp
-│   ├── udp_transport_tests.cpp
-│   └── vpn_frame_tests.cpp
-├── scripts
-│   └── configure_tun.sh
-├── CMakeLists.txt
-├── ROADMAP.md
-└── README.md
-```
-
-## Documentation
-
-For a plain-language explanation of each completed milestone, its design
-decisions, tests, and rollback point, see
-[the development log](docs/DEVELOPMENT_LOG.md).
-
-For the M4 privileged acceptance environment, follow the documented
-[VirtualBox VM setup](docs/VM_SETUP_VIRTUALBOX.md) and then the
-[two-VM tunnel test plan](docs/VM_TESTING.md).
-The completed run and its exact evidence are in the
-[M4 acceptance record](docs/VM_ACCEPTANCE_LOG.md).
-
----
-
-## Build
-
-### Requirements
-
-- Linux
-- CMake 3.16+
-- GCC or Clang with C++20 support
-
-### Build Instructions
+Use Linux with a C++20 GCC or Clang compiler. The secure build requires
+CMake 3.18 or newer and the OpenSSL 3.0 or newer development package.
+[CMake OpenSSL support](https://cmake.org/cmake/help/latest/module/FindOpenSSL.html)
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Debug
+cmake -S . -B build -DKRYPTALINK_BUILD_DATA_PLANE=ON
 cmake --build build --parallel
-```
-
-Run the baseline test suite:
-
-```bash
 ctest --test-dir build --output-on-failure
 ```
 
----
+The default build provides the legacy M4 `tunnel` command, which forwards
+cleartext IPv4. Use `secure-tunnel` for M6 experiments. It uses a dedicated UDP
+port for DTLS and another for encrypted data. Configure its TUN MTU to 1384
+bytes. Real TUN operation requires Linux networking privileges.
 
-## Current Test
+## Protocol and lab guides
 
-Run the server:
-
-```bash
-./kryptalink server
-```
-
-Run the client:
-
-```bash
-./kryptalink client 127.0.0.1
-```
-
-Example output:
-
-```text
-Sent framed datagram (50 bytes).
-Peer replied: Hello from KryptaLink!
-```
-
----
-
-## Design Goals
-
-- Modern C++20
-- Modular architecture
-- Clear separation between networking, protocol, and cryptography
-- RAII and resource-safe programming
-- Production-quality code style
-- Comprehensive documentation
-- Extensible VPN protocol implementation
-
----
+- [Frame format and encrypted records](docs/PROTOCOL.md)
+- [Tunnel architecture and secure CLI arguments](docs/TUNNEL.md)
+- [VirtualBox setup](docs/VM_SETUP_VIRTUALBOX.md)
+- [Two-VM test plan](docs/VM_TESTING.md)
+- [M4 cleartext acceptance evidence](docs/VM_ACCEPTANCE_LOG.md)
 
 ## License
 
-This project is licensed under the MIT License.
+KryptaLink is licensed under the MIT License.
