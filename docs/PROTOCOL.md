@@ -1,8 +1,7 @@
 # KryptaLink Protocol
 
 This document defines the KryptaLink version-1 frame used inside one UDP
-datagram. It describes framing only. At M2, frames are not encrypted,
-authenticated, replay-protected, or connected to a TUN interface.
+datagram and the encrypted data record introduced in M6.
 
 ## Goals
 
@@ -31,21 +30,45 @@ One UDP datagram contains exactly one complete KryptaLink frame.
 
 The fixed header is 28 bytes. The maximum payload is 1400 bytes, producing a
 maximum version-1 frame of 1428 bytes. This fits below a typical 1500-byte
-Ethernet MTU after the outer IPv4 and UDP headers and retains some room for the
-authenticated-encryption overhead introduced later.
+Ethernet MTU after the outer IPv4 and UDP headers. The encrypted data tag
+counts toward the existing 1400-byte payload limit.
 
 ## Message types
 
 | Value | Name | Intended use |
 |---:|---|---|
-| 1 | Data | Carries a tunneled IP packet or its later encrypted form |
+| 1 | Data | Carries a cleartext IP packet in the M4 tunnel |
 | 2 | Handshake initiation | Begins authenticated session establishment |
 | 3 | Handshake response | Responds to session establishment |
 | 4 | Keepalive | Maintains peer and NAT state without application data |
+| 5 | Encrypted data | Carries authenticated ciphertext and its tag |
 
-M2 validates these numeric values but does not yet enforce message-specific
-payload rules. Those rules will be added with the transport and handshake state
-machines that understand their context.
+Types 2 and 3 are reserved in the version-1 frame. M5 runs its DTLS handshake
+on a separate control socket. Frame validation checks structural rules.
+The receiving data path enforces the rules for its selected message type.
+
+## Encrypted data record
+
+- Algorithm is AES-256-GCM using the M5 directional keys. The sender uses its
+  send key and the receiver uses its corresponding receive key.
+  [OpenSSL AEAD interface](https://docs.openssl.org/3.0/man3/EVP_EncryptInit/#aead-interface)
+- Associated data is the exact 28-byte header at the start of the datagram.
+  The payload is the ciphertext followed by a 16-byte authentication tag.
+  Plaintext length is 1 to 1384 bytes. The encrypted TUN path must use an MTU
+  no larger than 1384 bytes.
+- The 12-byte nonce starts with the ASCII bytes `KLD6` and ends with the
+  eight-byte big-endian sequence from the header. Each direction starts at
+  sequence 1 and stops sealing after sequence 2²⁴. Restarting the counter
+  requires fresh directional keys. Each fresh key pair has exactly one
+  record-layer instance, and callers serialize access to it.
+- The receiver requires the expected nonzero session ID and type 5. It accepts
+  unseen authenticated records up to 63 positions behind the highest accepted
+  sequence. Only successful authentication advances the 64-record replay
+  window. Invalid records produce no plaintext.
+
+The record layer rejects type 1 while handling encrypted traffic. The packet
+format is implemented independently of TUN forwarding. Session activation and
+live encrypted tunnel validation are tracked in the M6 development log.
 
 ## Parser rejection rules
 
@@ -75,9 +98,8 @@ A data frame with session ID `0x0102030405060708`, sequence
 00 02 00 00  AA BB
 ```
 
-The framing layer does not trust these fields. Cryptographic authentication in
-M5 and M6 will bind the header and payload so an attacker cannot change them
-without detection.
+This example is a type 1 cleartext frame. Type 5 authenticates the header
+and payload using the encrypted record rules above.
 
 ## Compatibility policy
 

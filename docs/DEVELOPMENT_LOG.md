@@ -598,6 +598,34 @@ The earlier cross-VM run used `ac91b1c`, before the library extraction.
 M5 is complete. The next milestone uses the session keys to authenticate
 and encrypt tunnel packets in both directions and enforce replay protection.
 
+## M6 - Encrypted data plane
+
+**Branch:** `milestone/m6-encrypted-data-plane`
+
+### Record-layer checkpoint
+
+`kryptalink_data_plane` consumes the directional keys from M5 and seals
+and opens type 5 frames. It uses OpenSSL AES-256-GCM, a monotonically
+increasing nonce sequence, and a bitmap that tracks the 64 most recent
+authenticated sequence positions. The fixed UDP wire limit leaves 1384
+bytes for each encrypted IP packet. The format is defined in
+[the protocol reference](PROTOCOL.md#encrypted-data-record).
+
+Build and run the record tests with
+`-DKRYPTALINK_BUILD_DATA_PLANE=ON` and CTest. The build option also
+enables the authentication library.
+
+On 2026-12-02, all five CTest groups passed in WSL with GCC 15.2 and
+Clang 21.1.8 using OpenSSL 3.5.5. The encrypted-record tests verified
+bidirectional recovery, authenticated headers, ciphertext and tag
+tampering, cleartext-type rejection, replay, loss and reordering,
+the wire-size limit, and rejection of old traffic after key rotation.
+
+The existing TUN command still forwards cleartext. The next checkpoint
+will attach the record layer to a dedicated authenticated tunnel path,
+apply the encrypted MTU, and validate live traffic and rejection behavior
+before closing M6.
+
 ## Documentation standard for future milestones
 
 Every completed milestone must update this journal with:

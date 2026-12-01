@@ -22,6 +22,7 @@ enum class MessageType : std::uint8_t
     HandshakeInitiation = 2,
     HandshakeResponse = 3,
     Keepalive = 4,
+    EncryptedData = 5,
 };
 
 enum class FrameErrorCode

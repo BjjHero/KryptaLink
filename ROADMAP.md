@@ -91,7 +91,8 @@ modified, replayed, or incomplete handshakes fail closed in automated tests.
 
 ## M6 - Encrypted data plane
 
-**Status:** Next
+**Status:** In progress. The encrypted record layer is implemented.
+TUN integration and live encrypted-tunnel acceptance are pending.
 
 - Protect every data packet with an AEAD construction such as
   ChaCha20-Poly1305 or AES-256-GCM.

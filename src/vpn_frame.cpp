@@ -30,6 +30,7 @@ constexpr std::size_t kReservedOffset = 26;
     case MessageType::HandshakeInitiation:
     case MessageType::HandshakeResponse:
     case MessageType::Keepalive:
+    case MessageType::EncryptedData:
         return true;
     }
 

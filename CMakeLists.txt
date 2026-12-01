@@ -12,6 +12,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 option(KRYPTALINK_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
 option(KRYPTALINK_BUILD_SESSION_PROBE "Build the M5 DTLS loopback probe" OFF)
 option(KRYPTALINK_BUILD_SESSIONS "Build the authenticated DTLS session library" OFF)
+option(KRYPTALINK_BUILD_DATA_PLANE "Build encrypted packet protection" OFF)
 
 function(kryptalink_enable_warnings target)
     if(MSVC)
@@ -59,13 +60,21 @@ add_executable(kryptalink src/main.cpp)
 target_link_libraries(kryptalink PRIVATE kryptalink_core)
 kryptalink_enable_warnings(kryptalink)
 
-if(KRYPTALINK_BUILD_SESSIONS OR KRYPTALINK_BUILD_SESSION_PROBE)
+if(KRYPTALINK_BUILD_SESSIONS OR KRYPTALINK_BUILD_SESSION_PROBE OR KRYPTALINK_BUILD_DATA_PLANE)
     find_package(OpenSSL 3.0 REQUIRED COMPONENTS SSL Crypto)
     add_library(kryptalink_sessions src/secure_session.cpp)
     target_include_directories(kryptalink_sessions PUBLIC include)
     target_compile_features(kryptalink_sessions PUBLIC cxx_std_20)
     target_link_libraries(kryptalink_sessions PRIVATE OpenSSL::SSL OpenSSL::Crypto)
     kryptalink_enable_warnings(kryptalink_sessions)
+endif()
+
+if(KRYPTALINK_BUILD_DATA_PLANE)
+    add_library(kryptalink_data_plane src/encrypted_data.cpp)
+    target_link_libraries(kryptalink_data_plane
+        PUBLIC kryptalink_core kryptalink_sessions
+        PRIVATE OpenSSL::Crypto)
+    kryptalink_enable_warnings(kryptalink_data_plane)
 endif()
 
 if(KRYPTALINK_BUILD_SESSION_PROBE)
@@ -78,6 +87,13 @@ endif()
 include(CTest)
 
 if(BUILD_TESTING)
+    if(KRYPTALINK_BUILD_DATA_PLANE)
+        add_executable(kryptalink_encrypted_data_tests tests/encrypted_data_tests.cpp)
+        target_link_libraries(kryptalink_encrypted_data_tests PRIVATE kryptalink_data_plane)
+        kryptalink_enable_warnings(kryptalink_encrypted_data_tests)
+        add_test(NAME encrypted_data COMMAND kryptalink_encrypted_data_tests)
+    endif()
+
     add_executable(
         kryptalink_system_tests
         tests/system_primitives_tests.cpp
