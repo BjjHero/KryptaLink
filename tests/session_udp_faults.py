@@ -28,7 +28,23 @@ def terminate(process):
     process.communicate(timeout=2)
 
 
-def run(args, relay, initiator, responder):
+def corrupt_protected_handshake(payload):
+    # An epoch greater than zero identifies the protected Finished record.
+    # A DTLS datagram can carry several records, including ChangeCipherSpec.
+    offset = 0
+    while offset + 13 <= len(payload):
+        length = int.from_bytes(payload[offset + 11:offset + 13], "big")
+        end = offset + 13 + length
+        if end > len(payload):
+            break
+        epoch = int.from_bytes(payload[offset + 3:offset + 5], "big")
+        if payload[offset] == 22 and epoch > 0 and length > 0:
+            return payload[:end - 1] + bytes([payload[end - 1] ^ 1]) + payload[end:]
+        offset = end
+    return payload
+
+
+def run(args, relay, initiator, responder, *, tamper=False):
     relay_address = relay.getsockname()
     server = peer_command(args.probe, "responder", responder, relay_address,
                           args.ca, args.responder_cert, args.responder_key,
@@ -42,8 +58,9 @@ def run(args, relay, initiator, responder):
         with subprocess.Popen(client, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                               text=True) as client_process:
             try:
-                first_client_datagram = True
+                first_client_datagram = not tamper
                 duplicate_sent = False
+                corrupted = False
                 deadline = time.monotonic() + 17
                 relay.settimeout(0.1)
                 while time.monotonic() < deadline:
@@ -54,6 +71,11 @@ def run(args, relay, initiator, responder):
                     except socket.timeout:
                         continue
                     if source == initiator:
+                        if tamper:
+                            modified = corrupt_protected_handshake(payload)
+                            corrupted |= modified != payload
+                            relay.sendto(modified, responder)
+                            continue
                         if first_client_datagram:
                             first_client_datagram = False
                             continue
@@ -66,8 +88,17 @@ def run(args, relay, initiator, responder):
                         relay.sendto(payload, initiator)
                 for peer, process in (("initiator", client_process), ("responder", server_process)):
                     output, _ = process.communicate(timeout=1)
+                    if tamper:
+                        if process.returncode != 1 or SUCCESS in output:
+                            raise RuntimeError(f"{peer} accepted a modified Finished record: {output}")
+                        continue
                     if process.returncode != 0 or SUCCESS not in output:
                         raise RuntimeError(f"{peer} failed after datagram loss/duplication: {output}")
+                if tamper:
+                    if not corrupted:
+                        raise RuntimeError("relay never saw a protected handshake record to modify")
+                    print("Neither peer established a session after Finished record tampering.")
+                    return
                 if not duplicate_sent or len(recorded) < 2:
                     raise RuntimeError("relay did not exercise both impairment paths")
             finally:
@@ -107,11 +138,12 @@ def main():
                   "responder_cert", "responder_key", "initiator_pin"):
         parser.add_argument(field)
     args = parser.parse_args()
-    with closing(udp_socket()) as relay:
-        with closing(udp_socket()) as initiator, closing(udp_socket()) as responder:
-            initiator_address = initiator.getsockname()
-            responder_address = responder.getsockname()
-        run(args, relay, initiator_address, responder_address)
+    for tamper in (False, True):
+        with closing(udp_socket()) as relay:
+            with closing(udp_socket()) as initiator, closing(udp_socket()) as responder:
+                initiator_address = initiator.getsockname()
+                responder_address = responder.getsockname()
+            run(args, relay, initiator_address, responder_address, tamper=tamper)
 
 
 if __name__ == "__main__":
