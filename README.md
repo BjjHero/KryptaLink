@@ -3,8 +3,8 @@
 KryptaLink is a low-level VPN and secure networking project built from scratch in modern C++. Its objective is to implement a secure end-to-end communication tunnel using a Linux TUN virtual network interface, a custom UDP transport layer, and modern cryptographic protocols.
 
 The current implementation provides a tested cleartext point-to-point IPv4
-tunnel over Linux TUN and UDP. Future milestones introduce authenticated
-sessions, encrypted packet transport, configuration, and multi-client support.
+tunnel over Linux TUN and UDP and a library for authenticated DTLS sessions.
+The next milestone connects session keys to encrypted packet transport.
 
 ---
 
@@ -72,8 +72,8 @@ KryptaLink follows a layered architecture inspired by modern VPN implementations
 - [x] VPN packet framing
 - [x] IP packet forwarding
 - [ ] Authenticated encryption (AES-256-GCM)
-- [ ] X25519 key exchange
-- [ ] HKDF session key derivation
+- [x] X25519 key exchange
+- [x] HKDF session key derivation
 - [ ] Replay protection
 - [ ] Multi-client support
 - [ ] Configuration system

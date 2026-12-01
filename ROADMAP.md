@@ -76,8 +76,9 @@ all privileged test resources are removed even after failure.
 
 ## M5 - Authenticated secure sessions
 
-**Status:** In progress. DTLS 1.2 probe validated locally and on both VMs.
-The reusable session interface and remaining security coverage are pending. See
+**Status:** Complete. DTLS 1.2 authentication and directional key agreement
+were demonstrated between the two VMs. The reusable interface and fault tests
+are documented in
 [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md#m5---authenticated-secure-sessions).
 
 - Use a maintained cryptographic library; do not implement primitives locally.
@@ -89,6 +90,8 @@ The reusable session interface and remaining security coverage are pending. See
 modified, replayed, or incomplete handshakes fail closed in automated tests.
 
 ## M6 - Encrypted data plane
+
+**Status:** Next
 
 - Protect every data packet with an AEAD construction such as
   ChaCha20-Poly1305 or AES-256-GCM.

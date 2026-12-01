@@ -563,9 +563,40 @@ python3 tests/session_udp_faults.py ./cmake-build-m5/kryptalink_session_probe \
   "$cert_dir/responder.pem" "$cert_dir/responder.key" "$initiator_pin"
 ```
 
-M5 remains in progress. The verified probe is a standalone executable. A
-reusable authenticated-session interface, its key handoff to M6, and
-explicit wire-tampering coverage remain pending.
+### Reusable session interface
+
+Checkpoint `2e21790` extracts `kryptalink_sessions` and its public
+interface in [secure_session.hpp](../include/secure_session.hpp).
+Enable `KRYPTALINK_BUILD_SESSIONS` to build just the library, or
+`KRYPTALINK_BUILD_SESSION_PROBE` to build the CLI against the same API.
+
+`establishSession` consumes a bound control socket, validates the
+configured peer, and completes directional key confirmation. It returns
+local `send` and `receive` keys as move-only owners that clear their
+bytes on destruction. The control socket closes on return or failure.
+M6 owns data-plane activation, packet protection, and rotation policy.
+The confirmation exchange demonstrates agreement at both endpoints on a
+successful run. A lost final confirmation can leave the responder
+completed locally while the initiator times out, so data-plane activation
+needs its own handling for that case.
+
+The UDP fault harness now also flips an authentication byte in each
+protected initiator Finished record it sees. It checks that the relay
+actually changed a record and that both peers exit without returning an
+authenticated session.
+
+### M5 closeout
+
+Checkpoint `2e21790` passed the four CTest groups and the loopback
+authentication, wrong-pin, loss, duplication, stale traffic, and Finished
+tampering checks in WSL (OpenSSL 3.5.5) and on VM B (OpenSSL 3.0.13). The
+library-only build also passed in WSL. VM A built the same checkpoint with
+OpenSSL 3.0.13 and printed passing results for all four CTest groups.
+Its SSH connection stalled before returning the final probe outcome.
+The earlier cross-VM run used `ac91b1c`, before the library extraction.
+
+M5 is complete. The next milestone uses the session keys to authenticate
+and encrypt tunnel packets in both directions and enforce replay protection.
 
 ## Documentation standard for future milestones
 
