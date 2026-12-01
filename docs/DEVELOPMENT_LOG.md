@@ -514,8 +514,15 @@ success message. Repeat with the first pin argument changed from
 `$responder_pin` to `$initiator_pin`. Expect exit code 1 and a peer certificate
 fingerprint mismatch. Keep the temporary private keys out of the repository.
 
-The probe is implemented. Build and runtime verification, packet-loss and
-replay coverage, and cross-VM validation remain pending.
+On 2026-12-02, the probe built in WSL with GCC 15.2 and OpenSSL 3.5.5 with
+warnings treated as errors. All four existing CTest groups passed. The
+loopback probe passed with the expected pins, including directional-key
+agreement, direction separation, and fresh key material across exchanges.
+It rejected a wrong certificate pin on each side with exit code 1 and a
+fingerprint mismatch diagnostic.
+
+OpenSSL 3.0 validation, packet-loss and replay coverage, and cross-VM
+validation remain pending.
 
 ## Documentation standard for future milestones
 
