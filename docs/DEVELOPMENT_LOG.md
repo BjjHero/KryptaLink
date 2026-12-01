@@ -521,8 +521,51 @@ agreement, direction separation, and fresh key material across exchanges.
 It rejected a wrong certificate pin on each side with exit code 1 and a
 fingerprint mismatch diagnostic.
 
-OpenSSL 3.0 validation, packet-loss and replay coverage, and cross-VM
-validation remain pending.
+### OpenSSL 3.0 and two-VM probe
+
+On 2026-12-02, both Ubuntu VMs built checkpoint `ac91b1c` with GCC 13.3,
+OpenSSL 3.0.13, and warnings as errors. All four CTest groups passed on each
+VM and in WSL. The two-VM probe used the VirtualBox host-only network.
+Krypta A initiated from `192.168.56.101:51821` and Krypta B responded at
+`192.168.56.102:51821`. Both processes exited successfully after checking
+the other's pinned certificate and confirming directional key agreement.
+The run used fresh leaf keys generated on each VM and certificates issued
+by a temporary lab CA.
+
+The probe's network mode takes a local and remote UDP endpoint, a locally
+provisioned certificate and key, a CA certificate, and the expected peer
+pin. Start the responder before the initiator.
+
+```text
+kryptalink_session_probe peer <initiator|responder> <local-ip> <local-port> <peer-ip> <peer-port> <ca.pem> <cert.pem> <key.pem> <peer-pin>
+```
+
+Each side derives a probe-only confirmation value from its outbound key
+using a separate HKDF label and sends it inside DTLS. The other side
+independently calculates the expected value from its inbound key. The
+probe logs the result without exposing the session seed or keys.
+
+### UDP fault coverage
+
+The WSL test relayed datagrams between two local probe processes. It dropped
+the first initiator datagram and duplicated the first retry. Both peers still
+confirmed their keys. The relay then sent the previous initiator's recorded
+datagrams to a new responder without a live initiator. The new responder
+rejected the attempt and never reported an authenticated session.
+
+The harness takes the same certificate and fingerprint arguments as the
+loopback probe, preceded by its executable path. Run it in WSL after the
+certificate setup above.
+
+```bash
+python3 tests/session_udp_faults.py ./cmake-build-m5/kryptalink_session_probe \
+  "$cert_dir/ca.pem" "$cert_dir/initiator.pem" "$cert_dir/initiator.key" "$responder_pin" \
+  "$cert_dir/responder.pem" "$cert_dir/responder.key" "$initiator_pin"
+```
+
+M5 remains in progress. The verified probe is a standalone executable. A
+reusable authenticated-session interface, its key handoff to M6, and
+explicit wire-tampering coverage remain pending.
 
 ## Documentation standard for future milestones
 

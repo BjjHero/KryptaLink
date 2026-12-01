@@ -76,7 +76,8 @@ all privileged test resources are removed even after failure.
 
 ## M5 - Authenticated secure sessions
 
-**Status:** In progress. DTLS 1.2 design recorded in
+**Status:** In progress. DTLS 1.2 probe validated locally and on both VMs.
+The reusable session interface and remaining security coverage are pending. See
 [`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md#m5---authenticated-secure-sessions).
 
 - Use a maintained cryptographic library; do not implement primitives locally.
