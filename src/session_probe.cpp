@@ -112,13 +112,31 @@ Bytes parseFingerprint(std::string_view hex)
     return digest;
 }
 
-Endpoint bindLoopback()
+sockaddr_in ipv4Address(const char *ip, std::string_view port)
+{
+    unsigned number{};
+    const auto parsed = std::from_chars(port.data(), port.data() + port.size(), number);
+    if (parsed.ec != std::errc{} || parsed.ptr != port.data() + port.size() ||
+        number == 0 || number > 65535)
+    {
+        throw std::invalid_argument("expected a UDP port from 1 to 65535");
+    }
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_port = htons(static_cast<unsigned short>(number));
+    if (::inet_pton(AF_INET, ip, &address.sin_addr) != 1)
+    {
+        throw std::invalid_argument("expected a numeric IPv4 address");
+    }
+    return address;
+}
+
+Endpoint bindEndpoint(sockaddr_in address)
 {
     Endpoint endpoint;
     endpoint.socket.reset(::socket(AF_INET, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0));
     checkSystem(endpoint.socket.get(), "socket");
-    endpoint.address.sin_family = AF_INET;
-    endpoint.address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    endpoint.address = address;
     checkSystem(::bind(endpoint.socket.get(),
                        reinterpret_cast<const sockaddr *>(&endpoint.address),
                        sizeof(endpoint.address)), "bind");
@@ -129,12 +147,20 @@ Endpoint bindLoopback()
     return endpoint;
 }
 
-Peer makePeer(const Endpoint &local, const Endpoint &remote, const PeerConfig &config,
+Endpoint bindLoopback()
+{
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    return bindEndpoint(address);
+}
+
+Peer makePeer(const Endpoint &local, const sockaddr_in &remote, const PeerConfig &config,
               const char *ca_file, bool responder)
 {
     checkSystem(::connect(local.socket.get(),
-                          reinterpret_cast<const sockaddr *>(&remote.address),
-                          sizeof(remote.address)), "connect");
+                          reinterpret_cast<const sockaddr *>(&remote),
+                          sizeof(remote)), "connect");
 
     OpenSslPtr<SSL_CTX, SSL_CTX_free> context{SSL_CTX_new(DTLS_method()), SSL_CTX_free};
     require(context != nullptr, "create DTLS context");
@@ -164,8 +190,8 @@ Peer makePeer(const Endpoint &local, const Endpoint &remote, const PeerConfig &c
     require(peer.ssl != nullptr, "create DTLS peer");
     OpenSslPtr<BIO_ADDR, BIO_ADDR_free> address{BIO_ADDR_new(), BIO_ADDR_free};
     require(address != nullptr &&
-            BIO_ADDR_rawmake(address.get(), AF_INET, &remote.address.sin_addr,
-                             sizeof(remote.address.sin_addr), remote.address.sin_port) == 1,
+            BIO_ADDR_rawmake(address.get(), AF_INET, &remote.sin_addr,
+                             sizeof(remote.sin_addr), remote.sin_port) == 1,
             "build BIO peer address");
     OpenSslPtr<BIO, BIO_free> bio{BIO_new_dgram(local.socket.get(), BIO_NOCLOSE), BIO_free};
     require(bio != nullptr && BIO_ctrl_set_connected(bio.get(), address.get()) == 1,
@@ -197,6 +223,34 @@ void advance(Peer &peer)
     peer.events = error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT;
 }
 
+std::chrono::milliseconds nextWait(SSL *ssl, Clock::time_point deadline)
+{
+    const auto remaining = deadline - Clock::now();
+    require(remaining > Clock::duration::zero(), "DTLS operation timed out");
+    auto wait = std::chrono::ceil<std::chrono::milliseconds>(remaining);
+    timeval timer{};
+    if (DTLSv1_get_timeout(ssl, &timer) == 1)
+    {
+        wait = std::min(wait, std::chrono::ceil<std::chrono::milliseconds>(
+                                  std::chrono::seconds(timer.tv_sec) +
+                                  std::chrono::microseconds(timer.tv_usec)));
+    }
+    return wait;
+}
+
+void waitForPeer(SSL *ssl, int fd, short events, Clock::time_point deadline)
+{
+    pollfd socket{fd, events, 0};
+    const int ready = ::poll(&socket, 1, static_cast<int>(nextWait(ssl, deadline).count()));
+    if (ready < 0 && errno == EINTR)
+    {
+        return;
+    }
+    checkSystem(ready, "poll");
+    ERR_clear_error();
+    require(DTLSv1_handle_timeout(ssl) >= 0, "DTLS retransmission failed");
+}
+
 void handshake(Peer &initiator, int initiator_fd, Peer &responder, int responder_fd)
 {
     const auto deadline = Clock::now() + 10s;
@@ -204,23 +258,10 @@ void handshake(Peer &initiator, int initiator_fd, Peer &responder, int responder
     advance(initiator);
     while (!initiator.finished || !responder.finished)
     {
-        const auto remaining = deadline - Clock::now();
-        require(remaining > Clock::duration::zero(), "DTLS handshake timed out");
-        auto wait = std::chrono::ceil<std::chrono::milliseconds>(remaining);
-        for (Peer *peer : {&initiator, &responder})
-        {
-            if (peer->finished)
-            {
-                continue;
-            }
-            timeval timer{};
-            if (DTLSv1_get_timeout(peer->ssl.get(), &timer) == 1)
-            {
-                wait = std::min(wait, std::chrono::ceil<std::chrono::milliseconds>(
-                                          std::chrono::seconds(timer.tv_sec) +
-                                          std::chrono::microseconds(timer.tv_usec)));
-            }
-        }
+        const auto wait = initiator.finished ? nextWait(responder.ssl.get(), deadline)
+                          : responder.finished ? nextWait(initiator.ssl.get(), deadline)
+                          : std::min(nextWait(initiator.ssl.get(), deadline),
+                                     nextWait(responder.ssl.get(), deadline));
         std::array<pollfd, 2> sockets{{
             {initiator.finished ? -1 : initiator_fd, initiator.events, 0},
             {responder.finished ? -1 : responder_fd, responder.events, 0},
@@ -310,8 +351,10 @@ void runExchange(const char *ca_file, const PeerConfig &initiator_config,
 {
     const Endpoint initiator_socket = bindLoopback();
     const Endpoint responder_socket = bindLoopback();
-    Peer initiator = makePeer(initiator_socket, responder_socket, initiator_config, ca_file, false);
-    Peer responder = makePeer(responder_socket, initiator_socket, responder_config, ca_file, true);
+    Peer initiator = makePeer(initiator_socket, responder_socket.address,
+                              initiator_config, ca_file, false);
+    Peer responder = makePeer(responder_socket, initiator_socket.address,
+                              responder_config, ca_file, true);
 
     handshake(initiator, initiator_socket.socket.get(), responder, responder_socket.socket.get());
     verifyPeer(initiator);
@@ -325,19 +368,96 @@ void runExchange(const char *ca_file, const PeerConfig &initiator_config,
     require(!equal(keys.initiator_to_responder, keys.responder_to_initiator),
             "the two directions derived identical keys");
 }
+
+void exchangeProof(SSL *ssl, int fd, Secret &proof, bool write, Clock::time_point deadline)
+{
+    while (true)
+    {
+        require(Clock::now() < deadline, "DTLS confirmation timed out");
+        ERR_clear_error();
+        std::size_t transferred{};
+        const int result = write
+            ? SSL_write_ex(ssl, proof.bytes.data(), proof.bytes.size(), &transferred)
+            : SSL_read_ex(ssl, proof.bytes.data(), proof.bytes.size(), &transferred);
+        if (result == 1)
+        {
+            require(transferred == proof.bytes.size(), "invalid DTLS confirmation length");
+            return;
+        }
+        const int error = SSL_get_error(ssl, result);
+        require(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE,
+                "DTLS confirmation failed");
+        waitForPeer(ssl, fd, error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT, deadline);
+    }
+}
+
+void runNetworkPeer(char **argv)
+{
+    const std::string_view role = argv[2];
+    require(role == "initiator" || role == "responder", "expected initiator or responder");
+    const bool responder = role == "responder";
+    const Endpoint local = bindEndpoint(ipv4Address(argv[3], argv[4]));
+    const auto remote = ipv4Address(argv[5], argv[6]);
+    const PeerConfig config{argv[8], argv[9], parseFingerprint(argv[10])};
+    Peer peer = makePeer(local, remote, config, argv[7], responder);
+
+    const auto deadline = Clock::now() + 10s;
+    advance(peer);
+    while (!peer.finished)
+    {
+        waitForPeer(peer.ssl.get(), local.socket.get(), peer.events, deadline);
+        require(Clock::now() < deadline, "DTLS handshake timed out");
+        advance(peer);
+    }
+    verifyPeer(peer);
+
+    DirectionalKeys keys;
+    deriveKeys(peer, keys);
+    require(!equal(keys.initiator_to_responder, keys.responder_to_initiator),
+            "the two directions derived identical keys");
+    Secret outbound;
+    Secret expected;
+    Secret received;
+    constexpr std::string_view label = "KryptaLink M5 v1 probe confirmation";
+    deriveKey(responder ? keys.responder_to_initiator : keys.initiator_to_responder,
+              outbound, label);
+    deriveKey(responder ? keys.initiator_to_responder : keys.responder_to_initiator,
+              expected, label);
+
+    const auto proof_deadline = Clock::now() + 5s;
+    if (!responder)
+    {
+        exchangeProof(peer.ssl.get(), local.socket.get(), outbound, true, proof_deadline);
+    }
+    exchangeProof(peer.ssl.get(), local.socket.get(), received, false, proof_deadline);
+    require(equal(received, expected), "remote directional key confirmation mismatch");
+    if (responder)
+    {
+        exchangeProof(peer.ssl.get(), local.socket.get(), outbound, true, proof_deadline);
+    }
+    std::cout << "DTLS peer authenticated and directional key confirmed.\n";
+}
 } // namespace
 
 int main(int argc, char **argv)
 {
-    if (argc != 8)
+    const bool network_peer = argc == 11 && std::string_view(argv[1]) == "peer";
+    if (argc != 8 && !network_peer)
     {
         std::cerr << "Usage: kryptalink_session_probe <ca.pem> <initiator.pem> <initiator-key.pem>"
                      " <responder-fingerprint> <responder.pem> <responder-key.pem>"
-                     " <initiator-fingerprint>\n";
+                     " <initiator-fingerprint>\n"
+                     "       kryptalink_session_probe peer <initiator|responder> <local-ip>"
+                     " <local-port> <peer-ip> <peer-port> <ca.pem> <cert.pem> <key.pem> <peer-pin>\n";
         return 2;
     }
     try
     {
+        if (network_peer)
+        {
+            runNetworkPeer(argv);
+            return 0;
+        }
         const PeerConfig initiator{argv[2], argv[3], parseFingerprint(argv[4])};
         const PeerConfig responder{argv[5], argv[6], parseFingerprint(argv[7])};
         DirectionalKeys first;
