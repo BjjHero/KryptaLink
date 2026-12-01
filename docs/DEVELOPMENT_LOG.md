@@ -419,25 +419,53 @@ Both Ubuntu lab VMs report OpenSSL 3.0.13 and WSL reports 3.5.5. Each
 environment has `libssl-dev` and `pkg-config` installed. Target the OpenSSL 3.0
 API and include a build against that version in M5 validation.
 
-### First design checkpoint
+### Handshake choice
 
-Evaluate an established authenticated handshake that fits the UDP transport
-and the OpenSSL 3.0 baseline. Record the protocol choice, how operators
-provision peer identities, and how each peer verifies the configured identity.
-Specify how the handshake binds both roles and the transcript to ephemeral
-X25519 key agreement, how HKDF-SHA256 produces separate directional keys,
-and how peers confirm the handshake before making keys available to M6.
+Use OpenSSL's mutually authenticated
+[DTLS 1.2](https://www.rfc-editor.org/rfc/rfc6347.html) for M5. DTLS preserves
+UDP datagrams and handles handshake retransmission. The M5 handshake runs on
+its own connected UDP socket with explicit initiator and responder roles.
+This requires a separate control endpoint per peer and leaves the tested M4
+packet format and forwarding path intact. Start with an unprivileged loopback
+prototype before using the VMs.
 
-Define the behavior for dropped or duplicated datagrams, timeouts, and
-restarts. An incomplete, replayed, modified, or unauthenticated handshake
-must never produce an established session. Automated acceptance should verify
-that each peer's send key matches the other peer's receive key, the two
-directions use distinct keys, and a fresh session uses fresh keys. Run the
-handshake tests locally before scheduling the two-VM validation.
+Each peer has a dedicated X.509 certificate and private key. Operators
+provision trust out of band through a lab CA and the SHA-256 fingerprint of
+the expected peer certificate. Both endpoints require normal certificate
+validation and an exact peer fingerprint match. Use ephemeral X25519 and
+require [Extended Master Secret](https://www.rfc-editor.org/rfc/rfc7627.html)
+to bind the keying material to the handshake transcript. Disable resumption
+and renegotiation so each connection performs a fresh handshake.
 
-OpenSSL 3.0 references for
-[X25519 key exchange](https://docs.openssl.org/3.0/man7/EVP_KEYEXCH-X25519/) and
-[key derivation](https://docs.openssl.org/3.0/man3/EVP_KDF/).
+After OpenSSL finishes the handshake and the application verifies the peer
+and Extended Master Secret, derive a session seed through the
+[DTLS exporter](https://docs.openssl.org/3.0/man3/SSL_export_keying_material/).
+Use [HKDF-SHA256](https://docs.openssl.org/3.0/man7/EVP_KDF-HKDF/) with
+separate, versioned labels for initiator-to-responder and responder-to-initiator
+keys. Keep the seed and keys in memory, exclude them from logs, and discard
+them on failure or session close. M5 exposes the resulting keys to later
+integration. M6 defines the data record protection and when the forwarding
+path can activate a session.
+
+### Implementation and acceptance
+
+- First prove a full authenticated exchange on loopback with OpenSSL 3.0 and
+  test certificates. Check the negotiated version, group, and Extended
+  Master Secret on both ends before deriving keys.
+- Drive retransmission with OpenSSL's DTLS timers and impose an overall
+  monotonic handshake deadline. A timeout or fatal error closes the attempted
+  session. A retry starts a fresh handshake.
+- Verify that each peer's send key equals the other's receive key, the two
+  directions use distinct keys, and a fresh handshake produces fresh keys.
+- Verify that missing or incorrect credentials, an unexpected peer
+  certificate, an incomplete handshake, or replayed traffic from an older
+  session cannot establish a session. Check that dropped or duplicated
+  datagrams can be handled within the deadline without producing a second
+  session.
+- Schedule two-VM validation after loopback acceptance.
+
+This checkpoint records the design. Implementation and interoperability
+checks are pending.
 
 ## Documentation standard for future milestones
 

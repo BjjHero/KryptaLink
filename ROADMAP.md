@@ -76,7 +76,8 @@ all privileged test resources are removed even after failure.
 
 ## M5 - Authenticated secure sessions
 
-**Status:** Next
+**Status:** In progress. DTLS 1.2 design recorded in
+[`docs/DEVELOPMENT_LOG.md`](docs/DEVELOPMENT_LOG.md#m5---authenticated-secure-sessions).
 
 - Use a maintained cryptographic library; do not implement primitives locally.
 - Authenticate peer identities and exchange ephemeral X25519 keys.
