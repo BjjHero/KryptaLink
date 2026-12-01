@@ -10,6 +10,7 @@ project(
 set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(KRYPTALINK_WARNINGS_AS_ERRORS "Treat compiler warnings as errors" OFF)
+option(KRYPTALINK_BUILD_SESSION_PROBE "Build the M5 DTLS loopback probe" OFF)
 
 function(kryptalink_enable_warnings target)
     if(MSVC)
@@ -56,6 +57,15 @@ kryptalink_enable_warnings(kryptalink_core)
 add_executable(kryptalink src/main.cpp)
 target_link_libraries(kryptalink PRIVATE kryptalink_core)
 kryptalink_enable_warnings(kryptalink)
+
+if(KRYPTALINK_BUILD_SESSION_PROBE)
+    find_package(OpenSSL 3.0 REQUIRED COMPONENTS SSL Crypto)
+    add_executable(kryptalink_session_probe src/session_probe.cpp)
+    target_include_directories(kryptalink_session_probe PRIVATE include)
+    target_compile_features(kryptalink_session_probe PRIVATE cxx_std_20)
+    target_link_libraries(kryptalink_session_probe PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+    kryptalink_enable_warnings(kryptalink_session_probe)
+endif()
 
 include(CTest)
 

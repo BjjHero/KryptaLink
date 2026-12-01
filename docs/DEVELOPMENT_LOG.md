@@ -464,8 +464,58 @@ path can activate a session.
   session.
 - Schedule two-VM validation after loopback acceptance.
 
-This checkpoint records the design. Implementation and interoperability
-checks are pending.
+### Loopback probe
+
+`kryptalink_session_probe` runs both roles in one process over separate
+connected UDP sockets bound to loopback. It validates both certificate
+chains and pins, checks the negotiated DTLS parameters, and compares the
+directional keys from two fresh exchanges. The probe reports success or
+failure without printing key material. The build option is off by default
+so the M4 tunnel can still build without the OpenSSL development package.
+
+Run from the repository root in WSL. Use temporary lab certificates with
+RSA keys for the prototype's ECDHE-RSA cipher suite.
+
+```bash
+cmake -S . -B cmake-build-m5 -G Ninja \
+  -DKRYPTALINK_BUILD_SESSION_PROBE=ON \
+  -DKRYPTALINK_WARNINGS_AS_ERRORS=ON
+cmake --build cmake-build-m5
+
+umask 077
+cert_dir=$(mktemp -d)
+openssl req -x509 -newkey rsa:2048 -noenc -days 2 \
+  -subj '/CN=KryptaLink temporary CA' \
+  -addext 'basicConstraints=critical,CA:TRUE' \
+  -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -keyout "$cert_dir/ca.key" -out "$cert_dir/ca.pem"
+
+for peer in initiator responder; do
+  openssl req -new -newkey rsa:2048 -noenc -subj "/CN=$peer" \
+    -keyout "$cert_dir/$peer.key" -out "$cert_dir/$peer.csr"
+  openssl x509 -req -days 1 -in "$cert_dir/$peer.csr" \
+    -CA "$cert_dir/ca.pem" -CAkey "$cert_dir/ca.key" -CAcreateserial \
+    -out "$cert_dir/$peer.pem"
+done
+
+fingerprint() {
+  openssl x509 -in "$1" -noout -fingerprint -sha256 | cut -d= -f2 | tr -d :
+}
+initiator_pin=$(fingerprint "$cert_dir/initiator.pem")
+responder_pin=$(fingerprint "$cert_dir/responder.pem")
+
+./cmake-build-m5/kryptalink_session_probe "$cert_dir/ca.pem" \
+  "$cert_dir/initiator.pem" "$cert_dir/initiator.key" "$responder_pin" \
+  "$cert_dir/responder.pem" "$cert_dir/responder.key" "$initiator_pin"
+```
+
+Expect exit code zero and the mutual authentication and directional key
+success message. Repeat with the first pin argument changed from
+`$responder_pin` to `$initiator_pin`. Expect exit code 1 and a peer certificate
+fingerprint mismatch. Keep the temporary private keys out of the repository.
+
+The probe is implemented. Build and runtime verification, packet-loss and
+replay coverage, and cross-VM validation remain pending.
 
 ## Documentation standard for future milestones
 
