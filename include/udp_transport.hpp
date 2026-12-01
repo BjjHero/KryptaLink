@@ -10,7 +10,9 @@
 #include <cstdint>
 #include <functional>
 #include <optional>
+#include <span>
 #include <string>
+#include <vector>
 
 namespace kryptalink
 {
@@ -30,6 +32,7 @@ struct TransportEvent
     std::optional<FrameErrorCode> frame_error;
     std::size_t datagram_size{0};
     std::string detail;
+    std::vector<std::uint8_t> wire;
 };
 
 struct TransportStats
@@ -56,7 +59,8 @@ public:
     using DiagnosticHandler = std::function<void(const TransportEvent &)>;
     using StopPredicate = std::function<bool()>;
 
-    explicit UdpTransport(std::uint16_t local_port);
+    explicit UdpTransport(std::uint16_t local_port,
+                          const std::string &local_address = "0.0.0.0");
 
     UdpTransport(const UdpTransport &) = delete;
     UdpTransport &operator=(const UdpTransport &) = delete;
@@ -82,7 +86,8 @@ public:
     [[nodiscard]] bool hasPeer() const noexcept;
 
     [[nodiscard]] std::size_t sendFrame(const VpnFrame &frame);
-    [[nodiscard]] TransportEvent receiveOnce();
+    [[nodiscard]] std::size_t sendDatagram(std::span<const std::uint8_t> datagram);
+    [[nodiscard]] TransportEvent receiveOnce(bool keep_wire = false);
 
     /**
      * @brief Dispatch frames until requestStop() or stop_predicate asks to stop.

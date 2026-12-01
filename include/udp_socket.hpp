@@ -50,7 +50,7 @@ public:
      * @param port Local port.
      * @throws std::system_error if the socket cannot be bound.
      */
-    void bind(std::uint16_t port);
+    void bind(std::uint16_t port, const std::string &local_address = "0.0.0.0");
 
     /**
      * @brief Connect the socket to a remote endpoint.

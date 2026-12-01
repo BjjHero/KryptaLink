@@ -3,6 +3,10 @@
 #include "udp_transport.hpp"
 #include "vpn_frame.hpp"
 
+#ifdef KRYPTALINK_ENABLE_DATA_PLANE
+#include "encrypted_data.hpp"
+#endif
+
 #include <charconv>
 #include <chrono>
 #include <csignal>
@@ -14,7 +18,9 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <type_traits>
+#include <utility>
 
 namespace
 {
@@ -37,6 +43,12 @@ void printUsage(const char *program)
     std::cout << "  " << program
               << " tunnel <tun-name> <local-port> <peer-ip> <peer-port>"
                  " <session-id>\n";
+#ifdef KRYPTALINK_ENABLE_DATA_PLANE
+    std::cout << "  " << program
+              << " secure-tunnel <initiator|responder> <tun-name> <local-ip> <peer-ip>"
+                 " <control-port> <data-port> <session-id> <ca.pem> <cert.pem> <key.pem>"
+                 " <peer-pin>\n";
+#endif
 }
 
 template <typename Unsigned>
@@ -142,6 +154,25 @@ void runClient(const std::string &server_address)
     std::cout << "Peer replied: " << payloadText(*event.frame) << '\n';
 }
 
+void forwardTunnel(kryptalink::TunnelRuntime &runtime)
+{
+    runtime.run(
+        [](const kryptalink::TunnelDiagnostic &diagnostic) {
+            std::cerr << "Dropped "
+                      << kryptalink::tunnelDropReasonName(diagnostic.reason)
+                      << ": " << diagnostic.detail << '\n';
+        },
+        [] { return g_stop_requested != 0; });
+
+    const kryptalink::TunnelStats stats = runtime.stats();
+    std::cout << "Tunnel stopped: tun-read=" << stats.tun_packets_read
+              << " frames-sent=" << stats.frames_sent
+              << " frames-received=" << stats.frames_received
+              << " tun-written=" << stats.tun_packets_written
+              << " dropped-tun=" << stats.dropped_tun_packets
+              << " dropped-peer=" << stats.dropped_peer_frames << '\n';
+}
+
 void runTunnel(
     const std::string &tun_name,
     std::uint16_t local_port,
@@ -175,22 +206,50 @@ void runTunnel(
     std::cout << "Configure the TUN address, MTU 1400, and routes in another "
                  "terminal. Press Ctrl+C to stop.\n";
 
-    runtime.run(
-        [](const kryptalink::TunnelDiagnostic &diagnostic) {
-            std::cerr << "Dropped "
-                      << kryptalink::tunnelDropReasonName(diagnostic.reason)
-                      << ": " << diagnostic.detail << '\n';
-        },
-        [] { return g_stop_requested != 0; });
-
-    const kryptalink::TunnelStats stats = runtime.stats();
-    std::cout << "Tunnel stopped: tun-read=" << stats.tun_packets_read
-              << " frames-sent=" << stats.frames_sent
-              << " frames-received=" << stats.frames_received
-              << " tun-written=" << stats.tun_packets_written
-              << " dropped-tun=" << stats.dropped_tun_packets
-              << " dropped-peer=" << stats.dropped_peer_frames << '\n';
+    forwardTunnel(runtime);
 }
+
+#ifdef KRYPTALINK_ENABLE_DATA_PLANE
+void runSecureTunnel(char *argv[])
+{
+    using namespace kryptalink;
+    const std::string_view role_text = argv[2];
+    if (role_text != "initiator" && role_text != "responder")
+    {
+        throw std::invalid_argument("secure tunnel role must be initiator or responder");
+    }
+    const auto role = role_text == "responder" ? SessionRole::Responder : SessionRole::Initiator;
+    const auto control_port = parseUnsigned<std::uint16_t>(argv[6], "control port");
+    const auto data_port = parseUnsigned<std::uint16_t>(argv[7], "data port");
+    const auto session_id = parseUnsigned<std::uint64_t>(argv[8], "session ID");
+    if (control_port == 0 || data_port == 0 || control_port == data_port || session_id == 0)
+    {
+        throw std::invalid_argument("secure tunnel requires different nonzero ports and a nonzero session ID");
+    }
+
+    const SessionCredentials credentials{argv[10], argv[11], parseFingerprint(argv[12])};
+    auto control = bindSessionSocket(sessionAddress(argv[4], control_port));
+    const auto remote = sessionAddress(argv[5], control_port);
+    UdpTransport transport(data_port, argv[4]);
+    transport.connectPeer(argv[5], data_port);
+
+    installSignalHandlers();
+    EncryptedData protection(session_id, establishSession(std::move(control), remote, credentials,
+                                                           argv[9], role));
+    if (g_stop_requested != 0)
+    {
+        return;
+    }
+
+    TunDevice tun(argv[3]);
+    tun.create();
+    TunnelRuntime runtime(tun, transport, session_id, &protection);
+    std::cout << "Secure tunnel authenticated: interface=" << tun.name()
+              << " data-port=" << data_port << " session=" << session_id
+              << " mtu=" << protection.plaintextLimit() << std::endl;
+    forwardTunnel(runtime);
+}
+#endif
 } // namespace
 
 int main(int argc, char *argv[])
@@ -242,6 +301,19 @@ int main(int argc, char *argv[])
                 parseUnsigned<std::uint64_t>(argv[6], "session ID"));
             return EXIT_SUCCESS;
         }
+
+#ifdef KRYPTALINK_ENABLE_DATA_PLANE
+        if (mode == "secure-tunnel")
+        {
+            if (argc != 13)
+            {
+                printUsage(argv[0]);
+                return EXIT_FAILURE;
+            }
+            runSecureTunnel(argv);
+            return EXIT_SUCCESS;
+        }
+#endif
 
         std::cerr << "Unknown mode.\n";
         printUsage(argv[0]);

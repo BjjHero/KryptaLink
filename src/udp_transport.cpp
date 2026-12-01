@@ -23,9 +23,9 @@ constexpr auto kDefaultReceivePollInterval = std::chrono::milliseconds(100);
 }
 } // namespace
 
-UdpTransport::UdpTransport(std::uint16_t local_port)
+UdpTransport::UdpTransport(std::uint16_t local_port, const std::string &local_address)
 {
-    m_socket.bind(local_port);
+    m_socket.bind(local_port, local_address);
     m_socket.setReceiveTimeout(kDefaultReceivePollInterval);
 }
 
@@ -69,8 +69,17 @@ bool UdpTransport::hasPeer() const noexcept
 std::size_t UdpTransport::sendFrame(const VpnFrame &frame)
 {
     requirePeer();
-
     const std::vector<std::uint8_t> datagram = serializeFrame(frame);
+    return sendDatagram(datagram);
+}
+
+std::size_t UdpTransport::sendDatagram(std::span<const std::uint8_t> datagram)
+{
+    requirePeer();
+    if (datagram.size() < kFrameHeaderSize || datagram.size() > kMaxFrameSize)
+    {
+        throw std::invalid_argument("UDP datagram is outside the KryptaLink frame limits");
+    }
     const std::size_t sent = m_socket.send(datagram.data(), datagram.size());
 
     if (sent != datagram.size())
@@ -82,7 +91,7 @@ std::size_t UdpTransport::sendFrame(const VpnFrame &frame)
     return sent;
 }
 
-TransportEvent UdpTransport::receiveOnce()
+TransportEvent UdpTransport::receiveOnce(bool keep_wire)
 {
     requirePeer();
 
@@ -133,6 +142,11 @@ TransportEvent UdpTransport::receiveOnce()
         event.kind = TransportEventKind::Frame;
         event.frame = std::move(frame);
         event.datagram_size = read.datagram_size;
+        if (keep_wire)
+        {
+            const auto wire = std::span(buffer).first(read.datagram_size);
+            event.wire.assign(wire.begin(), wire.end());
+        }
         return event;
     }
     catch (const FrameError &error)

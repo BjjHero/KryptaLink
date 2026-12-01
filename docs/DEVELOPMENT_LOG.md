@@ -621,10 +621,24 @@ bidirectional recovery, authenticated headers, ciphertext and tag
 tampering, cleartext-type rejection, replay, loss and reordering,
 the wire-size limit, and rejection of old traffic after key rotation.
 
-The existing TUN command still forwards cleartext. The next checkpoint
-will attach the record layer to a dedicated authenticated tunnel path,
-apply the encrypted MTU, and validate live traffic and rejection behavior
-before closing M6.
+### Encrypted forwarding checkpoint
+
+The opt-in `secure-tunnel` command performs the M5 handshake before creating
+a TUN device. It uses the negotiated keys with the M6 record layer and the
+existing UDP forwarding loop. The interface helper accepts an explicit
+1384-byte MTU for this mode. The legacy `tunnel` command still provides the
+M4 cleartext path.
+
+The unprivileged integration test uses the same forwarding loop, a simulated
+packet device, and real loopback UDP. It verifies that outbound packets
+appear as authenticated encrypted records and that exactly one valid inbound
+record reaches the packet device while cleartext, a tampered tag, and a
+replayed record are dropped. The test also checks the encrypted MTU limit.
+The privileged two-peer encrypted TUN run remains the M6 acceptance gate.
+
+All five CTest groups passed in WSL with GCC and Clang with secure mode
+enabled. The default build without OpenSSL also passed all four baseline
+test groups. The interface helper passed Bash syntax validation.
 
 ## Documentation standard for future milestones
 

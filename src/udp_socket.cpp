@@ -25,13 +25,16 @@ UdpSocket::UdpSocket()
     }
 }
 
-void UdpSocket::bind(std::uint16_t port)
+void UdpSocket::bind(std::uint16_t port, const std::string &local_address)
 {
     sockaddr_in address{};
 
     address.sin_family = AF_INET;
-    address.sin_addr.s_addr = htonl(INADDR_ANY);
     address.sin_port = htons(port);
+    if (::inet_pton(AF_INET, local_address.c_str(), &address.sin_addr) != 1)
+    {
+        throw std::invalid_argument("invalid local IPv4 address: " + local_address);
+    }
 
     if (::bind(
             m_socket.get(),

@@ -6,6 +6,10 @@
 #include "unique_fd.hpp"
 #include "vpn_frame.hpp"
 
+#ifdef KRYPTALINK_ENABLE_DATA_PLANE
+#include "encrypted_data.hpp"
+#endif
+
 #include <arpa/inet.h>
 #include <sys/socket.h>
 
@@ -459,6 +463,50 @@ void test_transport_rejections_become_tunnel_diagnostics()
             "oversized transport datagram must keep its tunnel classification");
 }
 
+#ifdef KRYPTALINK_ENABLE_DATA_PLANE
+void test_protected_tunnel_forwards_only_authenticated_packets()
+{
+    constexpr std::uint64_t session_id = 108;
+    kryptalink::SessionKeys local_keys;
+    kryptalink::SessionKeys remote_keys;
+    local_keys.send.bytes.fill(1);
+    local_keys.receive.bytes.fill(2);
+    remote_keys.send.bytes.fill(2);
+    remote_keys.receive.bytes.fill(1);
+    kryptalink::EncryptedData protection(session_id, std::move(local_keys));
+    kryptalink::EncryptedData peer(session_id, std::move(remote_keys));
+    FakePacketDevice packet_device;
+    UdpTransport local(0);
+    UdpTransport remote(0);
+    connectTransports(local, remote);
+    TunnelRuntime runtime(packet_device, local, session_id, &protection);
+
+    const auto packet = makeIpv4Packet(64, 0xaf);
+    packet_device.inject(makeIpv4Packet(kryptalink::kMaxEncryptedPlaintext + 1));
+    packet_device.inject(packet);
+    runtime.run({}, [&runtime] { return runtime.stats().frames_sent == 1; });
+    const auto outbound = remote.receiveOnce(true);
+    require(outbound.frame && outbound.frame->message_type == MessageType::EncryptedData,
+            "protected TUN packet must produce an encrypted data frame");
+    require(peer.open(outbound.wire) == packet, "peer did not recover the outbound packet");
+
+    const auto inbound = peer.seal(packet);
+    auto tampered = inbound;
+    tampered.back() ^= 1;
+    static_cast<void>(remote.sendFrame(dataFrame(session_id, packet)));
+    static_cast<void>(remote.sendDatagram(tampered));
+    static_cast<void>(remote.sendDatagram(inbound));
+    static_cast<void>(remote.sendDatagram(inbound));
+    runtime.run({}, [&runtime] { return runtime.stats().frames_received == 4; });
+    const auto stats = runtime.stats();
+    require(stats.tun_packets_written == 1 && packet_device.extract() == packet,
+            "only the authenticated original should reach TUN");
+    require(stats.dropped_peer_frames == 3,
+            "cleartext, tampered, and replayed packets must be dropped");
+    require(stats.dropped_tun_packets == 1, "encrypted MTU must be enforced");
+}
+#endif
+
 void test_pre_requested_stop_returns_without_polling()
 {
     FakePacketDevice packet_device;
@@ -487,6 +535,9 @@ int main()
         test_invalid_tun_packets_are_dropped();
         test_invalid_peer_frames_are_dropped();
         test_transport_rejections_become_tunnel_diagnostics();
+#ifdef KRYPTALINK_ENABLE_DATA_PLANE
+        test_protected_tunnel_forwards_only_authenticated_packets();
+#endif
         test_pre_requested_stop_returns_without_polling();
     }
     catch (const std::exception &error)

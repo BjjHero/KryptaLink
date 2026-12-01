@@ -32,10 +32,12 @@ constexpr std::size_t kMaximumIpv4PacketSize = 65'535;
 TunnelRuntime::TunnelRuntime(
     PacketDevice &packet_device,
     UdpTransport &transport,
-    std::uint64_t session_id)
+    std::uint64_t session_id,
+    TunnelProtection *protection)
     : m_packet_device(packet_device),
       m_transport(transport),
-      m_session_id(session_id)
+      m_session_id(session_id),
+      m_protection(protection)
 {
     if (m_packet_device.fd() < 0)
     {
@@ -166,11 +168,12 @@ void TunnelRuntime::forwardTunPacket(
     const std::size_t packet_size = m_packet_device.readPacket(buffer);
     m_tun_packets_read.fetch_add(1, std::memory_order_relaxed);
 
-    if (packet_size > kMaxFramePayloadSize)
+    const auto limit = m_protection ? m_protection->plaintextLimit() : kMaxFramePayloadSize;
+    if (packet_size > limit)
     {
         reportDrop(
             TunnelDropReason::OversizedTunPacket,
-            "TUN packet exceeds the cleartext frame payload limit",
+            "TUN packet exceeds the tunnel payload limit",
             true,
             diagnostic_handler);
         return;
@@ -188,6 +191,13 @@ void TunnelRuntime::forwardTunPacket(
                 ipv4ValidationErrorName(*validation),
             true,
             diagnostic_handler);
+        return;
+    }
+
+    if (m_protection)
+    {
+        static_cast<void>(m_transport.sendDatagram(m_protection->seal(packet)));
+        m_frames_sent.fetch_add(1, std::memory_order_relaxed);
         return;
     }
 
@@ -209,7 +219,7 @@ void TunnelRuntime::forwardTunPacket(
 void TunnelRuntime::receivePeerFrame(
     const DiagnosticHandler &diagnostic_handler)
 {
-    const TransportEvent event = m_transport.receiveOnce();
+    const TransportEvent event = m_transport.receiveOnce(m_protection != nullptr);
 
     if (event.kind == TransportEventKind::MalformedFrame)
     {
@@ -237,6 +247,20 @@ void TunnelRuntime::receivePeerFrame(
     }
 
     m_frames_received.fetch_add(1, std::memory_order_relaxed);
+    if (m_protection)
+    {
+        const auto packet = m_protection->open(event.wire);
+        if (!packet)
+        {
+            reportDrop(TunnelDropReason::RejectedProtectedPacket,
+                       "protected packet rejected by authentication or replay checks",
+                       false, diagnostic_handler);
+            return;
+        }
+        deliverPeerPacket(*packet, diagnostic_handler);
+        return;
+    }
+
     const VpnFrame &frame = *event.frame;
 
     if (frame.message_type != MessageType::Data)
@@ -259,8 +283,13 @@ void TunnelRuntime::receivePeerFrame(
         return;
     }
 
-    const std::optional<Ipv4ValidationError> validation =
-        validateIpv4Packet(frame.payload);
+    deliverPeerPacket(frame.payload, diagnostic_handler);
+}
+
+void TunnelRuntime::deliverPeerPacket(std::span<const std::uint8_t> packet,
+                                      const DiagnosticHandler &diagnostic_handler)
+{
+    const std::optional<Ipv4ValidationError> validation = validateIpv4Packet(packet);
 
     if (validation)
     {
@@ -273,7 +302,7 @@ void TunnelRuntime::receivePeerFrame(
         return;
     }
 
-    m_packet_device.writePacket(frame.payload);
+    m_packet_device.writePacket(packet);
     m_tun_packets_written.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -316,6 +345,8 @@ const char *tunnelDropReasonName(TunnelDropReason reason) noexcept
         return "session-mismatch";
     case TunnelDropReason::InvalidPeerPacket:
         return "invalid-peer-packet";
+    case TunnelDropReason::RejectedProtectedPacket:
+        return "rejected-protected-packet";
     }
 
     return "unknown";

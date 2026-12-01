@@ -109,6 +109,43 @@ bash scripts/configure_tun.sh krypta0 10.77.0.1/30
 The interface disappears automatically when the non-persistent TUN descriptor
 closes.
 
+## Encrypted tunnel (M6)
+
+Build with `-DKRYPTALINK_BUILD_DATA_PLANE=ON`. The secure command uses the
+specified local underlay IPv4 address for both sockets. Both peers use
+the same control port, data port, and nonzero session ID. The control
+and data ports must differ.
+
+```text
+kryptalink secure-tunnel <initiator|responder> <tun-name> <local-ip> <peer-ip> <control-port> <data-port> <session-id> <ca.pem> <cert.pem> <key.pem> <peer-pin>
+```
+
+Provision each peer with its own certificate and private key, the lab CA
+certificate, and the other peer's certificate SHA-256 fingerprint as 64
+hexadecimal digits. Use the M5 certificate format described in the
+[development log](DEVELOPMENT_LOG.md#m5---authenticated-secure-sessions).
+Keep private keys local to their owners. Start the responder first, then
+start the initiator within the ten-second handshake deadline. Both
+processes need permission to create TUN devices.
+
+After each process prints `Secure tunnel authenticated`, configure that
+interface with its own tunnel address. For example, use `10.77.0.1/30` on
+one peer and `10.77.0.2/30` on the other.
+
+```bash
+bash scripts/configure_tun.sh krypta0 10.77.0.1/30 1384
+```
+
+The runtime authenticates each datagram and checks for replay before
+validating the recovered IPv4 packet and writing it to TUN. An incoming
+cleartext frame, altered tag, or duplicate encrypted frame is dropped.
+An unsuccessful handshake prevents TUN creation. Restart both peers to
+conduct a fresh handshake and rotate keys.
+
+The protected path is covered by an unprivileged packet-device fixture and
+real loopback UDP. The outstanding M6 gate is a privileged two-peer run with
+real TUN devices, bidirectional IPv4 traffic, and cleanup checks.
+
 ## Drop categories and counters
 
 The runtime distinguishes oversized or invalid local packets from malformed,
