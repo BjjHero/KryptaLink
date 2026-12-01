@@ -407,6 +407,38 @@ observations, timings, counters, and cleanup evidence are recorded in
 - Interface addresses and routes are configured externally rather than by the
   process.
 
+## M5 - Authenticated secure sessions
+
+**Branch:** `milestone/m5-authenticated-sessions`
+
+**Starting checkpoint:** `6c1a3ca` (completed M4 acceptance).
+
+### Dependency baseline
+
+Both Ubuntu lab VMs report OpenSSL 3.0.13 and WSL reports 3.5.5. Each
+environment has `libssl-dev` and `pkg-config` installed. Target the OpenSSL 3.0
+API and include a build against that version in M5 validation.
+
+### First design checkpoint
+
+Evaluate an established authenticated handshake that fits the UDP transport
+and the OpenSSL 3.0 baseline. Record the protocol choice, how operators
+provision peer identities, and how each peer verifies the configured identity.
+Specify how the handshake binds both roles and the transcript to ephemeral
+X25519 key agreement, how HKDF-SHA256 produces separate directional keys,
+and how peers confirm the handshake before making keys available to M6.
+
+Define the behavior for dropped or duplicated datagrams, timeouts, and
+restarts. An incomplete, replayed, modified, or unauthenticated handshake
+must never produce an established session. Automated acceptance should verify
+that each peer's send key matches the other peer's receive key, the two
+directions use distinct keys, and a fresh session uses fresh keys. Run the
+handshake tests locally before scheduling the two-VM validation.
+
+OpenSSL 3.0 references for
+[X25519 key exchange](https://docs.openssl.org/3.0/man7/EVP_KEYEXCH-X25519/) and
+[key derivation](https://docs.openssl.org/3.0/man3/EVP_KDF/).
+
 ## Documentation standard for future milestones
 
 Every completed milestone must update this journal with:
