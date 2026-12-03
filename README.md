@@ -1,58 +1,154 @@
 # KryptaLink
 
-KryptaLink is a C++20 project building a point-to-point IPv4 VPN over Linux
-TUN and UDP. Its first release targets two statically configured Linux peers.
+KryptaLink is a low-level VPN and secure networking project built from
+scratch in modern C++. It connects two statically configured Linux peers
+through TUN interfaces and carries IPv4 packets over UDP.
 
-**Project status.** M0 through M6 are complete. M7 is in progress. The
-`secure-tunnel` command authenticates the peer with mutual DTLS and uses the
-resulting directional keys for AES-256-GCM packet protection. The forwarding
-path passed automated loopback tests and a real-TUN test between two isolated
-Linux network namespaces in WSL. Encrypted operation across separate VMs
-remains unverified.
+**Current status:** M0–M6 are complete. M7 (configuration and operations) is
+in progress. The secure tunnel authenticates peers with mutual DTLS 1.2,
+encrypts packets with AES-256-GCM, and rejects replays. It passed bidirectional
+traffic and rejection tests through real TUN devices in isolated WSL network
+namespaces. A separate two-VM encrypted run remains unverified.
 
-## Milestones
+---
 
-| Milestone | Status | Outcome |
-|---|---|---|
-| M0 · Foundation | Complete | CMake builds, compiler warnings, and CI |
-| M1 · System primitives | Complete | Owned descriptors and reliable TUN and UDP handling |
-| M2 · Packet protocol | Complete | Versioned frames with strict parsing |
-| M3 · UDP transport | Complete | Connected UDP exchange and graceful shutdown |
-| M4 · Cleartext tunnel | Complete | Bidirectional IPv4 forwarding verified on two Ubuntu VMs |
-| M5 · Authenticated sessions | Complete | Peer certificate authentication and directional key agreement demonstrated between VMs |
-| M6 · Encrypted data plane | Complete | Bidirectional encrypted IPv4 through real TUN devices, with tamper and replay rejection |
-| M7 · Configuration and operations | In progress | Peer config files, validation, structured logs, and an operator runbook |
-| M8 · Multi-client server | Planned | Concurrent peers with isolated sessions |
-| M9 · v1.0 release hardening | Planned | Fuzzing, performance checks, packaging, and security review |
+## Architecture
 
-See the [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md)
-for acceptance criteria and validation evidence.
+Each peer authenticates the other on a separate UDP control port. Mutual
+certificate verification and ephemeral X25519 establish a session. HKDF-SHA256
+derives separate send and receive keys for the data path below.
 
-## Build and test
+```text
+                +-----------------------+
+                |    User Application   |
+                +-----------+-----------+
+                            |
+                       IPv4 Packets
+                            |
+                +-----------v-----------+
+                |      TUN Interface    |
+                +-----------+-----------+
+                            |
+                  IPv4 Packet Validation
+                            |
+                  AES-256-GCM Encryption
+                            |
+                  ====== UDP Network ======
+                            |
+                  Authentication, Decryption
+                    and Replay Protection
+                            |
+                  IPv4 Packet Validation
+                            |
+                +-----------v-----------+
+                |      Remote TUN       |
+                +-----------+-----------+
+                            |
+                +-----------v-----------+
+                |  Remote Application   |
+                +-----------------------+
+```
 
-Use Linux with a C++20 GCC or Clang compiler. The secure build requires
-CMake 3.18 or newer and the OpenSSL 3.0 or newer development package.
-[CMake OpenSSL support](https://cmake.org/cmake/help/latest/module/FindOpenSSL.html)
+The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
+
+---
+
+## Current Capabilities
+
+- Linux TUN and connected UDP transport
+- Versioned frames with strict validation and bidirectional IPv4 forwarding
+- Mutual DTLS authentication with pinned peer certificates
+- Ephemeral X25519, HKDF-SHA256, and separate directional keys
+- AES-256-GCM packet protection and a 64-packet replay window
+- Peer configuration files, a `check-config` command, and optional JSON logs
+- Automated CTest coverage and a real-TUN namespace test
+
+---
+
+## Roadmap
+
+- [x] M0 · Project foundation and CI
+- [x] M1 · Safe TUN and UDP resource handling
+- [x] M2 · VPN packet framing
+- [x] M3 · Connected UDP transport
+- [x] M4 · Cleartext IPv4 tunnel, verified across two Ubuntu VMs
+- [x] M5 · Authenticated sessions and directional key derivation
+- [x] M6 · Encrypted data plane and replay protection, verified in Linux namespaces
+- [ ] M7 · Configuration and operations (in progress). Config files and logs are available. Packaged least-privilege deployment remains.
+- [ ] M8 · Multi-client server
+- [ ] M9 · v1.0 release hardening
+
+See the [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md).
+
+---
+
+## Project Structure
+
+```text
+KryptaLink/
+├── include/       # Public interfaces for TUN, UDP, frames, sessions, and encryption
+├── src/           # CLI, networking, DTLS, and encrypted forwarding
+├── docs/          # Protocol, setup guides, and milestone evidence
+├── tests/         # Unit, integration, and handshake fault tests
+├── scripts/       # TUN setup and real-TUN namespace testing
+├── .github/       # Continuous integration workflow
+├── CMakeLists.txt
+├── ROADMAP.md
+└── README.md
+```
+
+---
+
+## Build
+
+### Requirements
+
+- Linux and GCC or Clang with C++20 support
+- CMake 3.16+ for the baseline build
+- CMake 3.18+ and OpenSSL 3.0+ development headers for the secure build
+
+### Build Instructions
 
 ```bash
 cmake -S . -B build -DKRYPTALINK_BUILD_DATA_PLANE=ON
 cmake --build build --parallel
+```
+
+Omit `-DKRYPTALINK_BUILD_DATA_PLANE=ON` in a fresh build directory for the
+baseline build. The legacy `tunnel` command forwards cleartext IPv4.
+
+---
+
+## Current Test
+
+Run the automated test suite after building:
+
+```bash
 ctest --test-dir build --output-on-failure
 ```
 
-The default build provides the legacy M4 `tunnel` command, which forwards
-cleartext IPv4. Use `secure-tunnel` for M6 experiments. It uses a dedicated UDP
-port for DTLS and another for encrypted data. Configure its TUN MTU to 1384
-bytes. Real TUN operation requires Linux networking privileges.
+To exercise the encrypted path with two real TUN devices in disposable Linux
+network namespaces, follow the [test prerequisites](docs/DEVELOPMENT_LOG.md#m6-namespace-acceptance)
+and run:
 
-## Protocol and lab guides
+```bash
+bash scripts/test_secure_tun_namespaces.sh ./build/kryptalink
+```
 
-- [Frame format and encrypted records](docs/PROTOCOL.md)
-- [Tunnel architecture, secure CLI, and peer configuration](docs/TUNNEL.md)
-- [VirtualBox setup](docs/VM_SETUP_VIRTUALBOX.md)
-- [Two-VM test plan](docs/VM_TESTING.md)
-- [M4 cleartext acceptance evidence](docs/VM_ACCEPTANCE_LOG.md)
+For manual peer setup and JSON diagnostics, use the
+[secure tunnel runbook](docs/TUNNEL.md#peer-configuration-m7).
+
+---
+
+## Design Goals
+
+- Modern C++20 with clear resource ownership
+- Modular networking, framing, authentication, and packet protection
+- Explicit packet-size limits, strict parsing, and fail-closed authentication
+- Reproducible tests and documented operation
+
+---
 
 ## License
 
-KryptaLink is licensed under the MIT License.
+This project is licensed under the MIT License.
