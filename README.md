@@ -77,7 +77,7 @@ The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
 - [x] M6 · Encrypted data plane and replay protection, verified in Linux namespaces
 - [x] M7 · Configuration and operations, with packaged least-privilege setup verified in Linux namespaces
 - [x] M8 · Static multi-client hub with isolated sessions and reconnect
-- [ ] M9 · Release hardening. Dependency scanning and independent security review remain open.
+- [ ] M9 · Release hardening. Dependency assessment is recorded. Environment remediation and independent security review remain open.
 
 See the [multi-client setup guide](docs/MULTI_CLIENT.md), [encrypted VM acceptance record](docs/VM_SECURE_ACCEPTANCE_LOG.md), [release checks](docs/RELEASE_CHECKS.md), [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md).
 

@@ -864,3 +864,7 @@ Every completed milestone must update this journal with:
 
 Protocol formats and security decisions will additionally receive dedicated
 documents under `docs/` when introduced.
+
+### Additional M9 verification
+
+The resumed OpenSCAP evaluation completed with 16 applicable notices for the wider WSL environment. The selected OpenSSL and GNU C Library definitions evaluated false. An independent release build and its archive matched the existing release build byte-for-byte. The encrypted TUN measurement delivered all 5,000 paced UDP payloads at 35.10 Mbit/s with zero loss. Public summaries are retained under docs/evidence/m9-2026-12-03. Environment remediation and independent protocol/security review remain open release gates.

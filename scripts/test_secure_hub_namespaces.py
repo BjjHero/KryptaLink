@@ -129,6 +129,46 @@ def main():
         for index in (1, 2): ping(index, "10.77.0.1")
         for destination in ("10.77.0.2", "10.77.0.3"): ping(0, destination)
         print("PASS: concurrent clients and bidirectional maximum-MTU traffic", flush=True)
+        # Measure delivery through the complete TUN/UDP/encryption path.
+        receiver_code = """
+import json, socket, time
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+s.bind(('10.77.0.1', 53000))
+s.settimeout(1)
+seen = set()
+first = last = None
+print('ready', flush=True)
+while True:
+    try:
+        data, _ = s.recvfrom(2048)
+    except socket.timeout:
+        break
+    if len(data) != 1000:
+        raise RuntimeError('unexpected benchmark payload size')
+    now = time.monotonic()
+    first = now if first is None else first
+    last = now
+    seen.add(int.from_bytes(data[:4], 'big'))
+elapsed = max((last - first) if first is not None else 0, 0.000001)
+print(json.dumps({'sent': 5000, 'received': len(seen), 'loss_percent': (5000-len(seen))/50,
+                  'receive_window_seconds': elapsed, 'payload_mbps': len(seen)*8000/elapsed/1e6}))
+"""
+        receiver = subprocess.Popen(["nsenter", f"--net=/proc/{holders[0].pid}/ns/net", "--",
+            "python3", "-c", receiver_code], stdout=subprocess.PIPE, text=True)
+        processes.append(receiver)
+        assert receiver.stdout.readline().strip() == "ready"
+        sender_code = """
+import socket, time
+s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+for sequence in range(5000):
+    s.sendto(sequence.to_bytes(4, 'big') + bytes(996), ('10.77.0.1', 53000))
+    time.sleep(0.0001)
+"""
+        net(1, "python3", "-c", sender_code)
+        measurement = json.loads(receiver.communicate(timeout=10)[0])
+        assert receiver.returncode == 0 and measurement["received"] > 0
+        (report / "network-benchmark.json").write_text(json.dumps(measurement, indent=2) + "\n")
+        print("Measured TUN delivery: " + json.dumps(measurement), flush=True)
         previous = sum(e["event"] == "peer_authenticated" for e in events("hub"))
         client_previous = {name: sum(e["event"] == "peer_authenticated" for e in events(name))
                            for name in ("a", "b")}
