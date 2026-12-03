@@ -306,7 +306,8 @@ bash scripts/test_secure_tun_namespaces.sh ./build/kryptalink --packaged
 
 With explicit administrator approval, validate the actual systemd sandbox on
 a disposable Linux/WSL lab. The test creates a temporary account, runtime-only
-units, two connected network namespaces, and test credentials under `/run`.
+units, two connected network namespaces, and a temporary root-owned installation
+under `/opt` (some Linux systems mount `/run` with `noexec`).
 It checks active restart and failed-start cleanup as well as normal traffic.
 It removes these resources and retains logs in a new report directory:
 

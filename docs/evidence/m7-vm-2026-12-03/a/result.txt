@@ -1,0 +1,1 @@
+PASS: authentication, dedicated UID, zero capabilities, bidirectional traffic, cleanup

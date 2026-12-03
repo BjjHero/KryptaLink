@@ -1,0 +1,13 @@
+Starting kryptalink-m7-vm.service - KryptaLink encrypted peer kl7vm0...
+kryptalink-m7-vm.service: Control process exited, code=exited, status=203/EXEC
+kryptalink-m7-vm.service: Control process exited, code=exited, status=203/EXEC
+kryptalink-m7-vm.service: Failed with result 'exit-code'.
+Failed to start kryptalink-m7-vm.service - KryptaLink encrypted peer kl7vm0.
+Starting kryptalink-m7-vm.service - KryptaLink encrypted peer kl7vm0...
+Secure tunnel configuration is valid.
+Started kryptalink-m7-vm.service - KryptaLink encrypted peer kl7vm0.
+{"event":"tunnel_authenticated","interface":"kl7vm0","data_port":51820,"session_id":"7","mtu":1384}
+Stopping kryptalink-m7-vm.service - KryptaLink encrypted peer kl7vm0...
+{"event":"tunnel_stopped","tun_read":22,"frames_sent":22,"frames_received":22,"tun_written":22,"dropped_tun":0,"dropped_peer":0,"poll_interruptions":1}
+kryptalink-m7-vm.service: Deactivated successfully.
+Stopped kryptalink-m7-vm.service - KryptaLink encrypted peer kl7vm0.

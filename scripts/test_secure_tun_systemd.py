@@ -41,7 +41,7 @@ def main():
     source = Path(__file__).resolve().parent.parent
     report = args.report_directory.resolve()
     report.mkdir(parents=True, exist_ok=False)
-    base = Path(tempfile.mkdtemp(prefix="kryptalink-systemd-lab-", dir="/run"))
+    base = Path(tempfile.mkdtemp(prefix="kryptalink-systemd-lab-", dir="/opt"))
     token = "kl7" + base.name.rsplit("-", 1)[-1][:6]
     account = token
     instances = (token + "a", token + "b")
@@ -193,7 +193,7 @@ def main():
         if created_account:
             run("userdel", account)
         # Only remove the exact directory created by mkdtemp above.
-        assert base.parent == Path("/run") and base.name.startswith("kryptalink-systemd-lab-")
+        assert base.parent == Path("/opt") and base.name.startswith("kryptalink-systemd-lab-")
         shutil.rmtree(base)
         (report / "traffic.txt").write_text("\n".join(evidence))
         print(f"Evidence: {report}", flush=True)

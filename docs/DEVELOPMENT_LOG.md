@@ -765,8 +765,6 @@ preserved. No host service was installed or started, no VM was accessed, and
 GitHub publication remains pending explicit direction. Multi-client support
 and release hardening remain M8 and M9 work.
 
-## Documentation standard for future milestones
-
 ### Additional M7 service lifecycle validation
 
 On 2026-12-03, the owner approved a temporary root/systemd WSL lab and a new
@@ -789,6 +787,28 @@ was performed. The owner was asked to start/check VM B and use console-side
 sudo scripts without disclosing a password. Two-VM encrypted operation remains
 unverified; the WSL result now verifies the actual service-manager lifecycle
 and sandbox rather than only the unit syntax.
+
+### M7 encrypted two-VM acceptance
+
+The owner then started both VMs and launched the bounded console-side sudo
+runners. Both Ubuntu 24.04 VMs built checkpoint `010efba` with GCC 13.3.0,
+OpenSSL 3.0.13, warnings as errors, and all six CTest groups passing.
+The first attempt failed before execution because `/run` is mounted `noexec`
+on both machines. The test runner was corrected to install executables into
+a temporary root-owned `/opt` directory; mount policy was left unchanged.
+
+The second attempt passed mutual authentication, dedicated non-root UID,
+zero capability sets, `NoNewPrivs=1`, and bidirectional traffic. Each direction
+received 10/10 ordinary pings and 1/1 maximum-MTU ping with zero loss. Each
+peer's final JSON counters recorded 22 records sent, received, and delivered,
+with zero drops. Service stop removed the TUN, connected route and UDP sockets.
+Runtime units, temporary accounts, executable installations and credential
+copies were removed; the disposable original private keys were also deleted.
+The committed [acceptance record](VM_SECURE_ACCEPTANCE_LOG.md) links retained
+public logs. All M4 records and files were preserved. The encrypted two-VM
+deployment is now verified for this checkpoint.
+
+## Documentation standard for future milestones
 
 Every completed milestone must update this journal with:
 
