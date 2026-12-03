@@ -1,8 +1,42 @@
 {
   "environment": "a",
   "definitions": 1730,
-  "true": 6,
-  "false": 0,
-  "errors": 0,
-  "applicable": []
+  "counts": {
+    "true": 6,
+    "false": 1724,
+    "error": 0,
+    "unknown": 0
+  },
+  "applicable": [
+    {
+      "id": "oval:com.ubuntu.noble:def:917310000000",
+      "result": "true",
+      "title": "USN-9173-1 -- Linux kernel vulnerabilities"
+    },
+    {
+      "id": "oval:com.ubuntu.noble:def:902210000000",
+      "result": "true",
+      "title": "USN-9022-1 -- Linux kernel vulnerabilities"
+    },
+    {
+      "id": "oval:com.ubuntu.noble:def:891710000000",
+      "result": "true",
+      "title": "USN-8917-1 -- Linux kernel vulnerabilities"
+    },
+    {
+      "id": "oval:com.ubuntu.noble:def:890310000000",
+      "result": "true",
+      "title": "USN-8903-1 -- Linux kernel vulnerabilities"
+    },
+    {
+      "id": "oval:com.ubuntu.noble:def:881710000000",
+      "result": "true",
+      "title": "USN-8817-1 -- Linux kernel vulnerabilities"
+    },
+    {
+      "id": "oval:com.ubuntu.noble:def:872910000000",
+      "result": "true",
+      "title": "USN-8729-1 -- Linux kernel vulnerabilities"
+    }
+  ]
 }

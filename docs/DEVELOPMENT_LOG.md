@@ -868,3 +868,7 @@ documents under `docs/` when introduced.
 ### Additional M9 verification
 
 The resumed OpenSCAP evaluation completed with 16 applicable notices for the wider WSL environment. The selected OpenSSL and GNU C Library definitions evaluated false. An independent release build and its archive matched the existing release build byte-for-byte. The encrypted TUN measurement delivered all 5,000 paced UDP payloads at 35.10 Mbit/s with zero loss. Public summaries are retained under docs/evidence/m9-2026-12-03. Environment remediation and independent protocol/security review remain open release gates.
+
+### M9 post-reboot assessment
+
+Both VMs booted kernel 6.8.0-151-generic and passed six CTest groups each. Their active kernel meets all six flagged notice thresholds. Retained 6.8.0-138 fallback packages keep the installed-package findings open pending an operator cleanup decision. Corrected scan summaries report no error or unknown results. Independent security review remains outstanding.
