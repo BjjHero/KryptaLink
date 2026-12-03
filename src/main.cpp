@@ -51,7 +51,7 @@ void printUsage(const char *program)
               << " secure-tunnel <initiator|responder> <tun-name> <local-ip> <peer-ip>"
                  " <control-port> <data-port> <session-id> <ca.pem> <cert.pem> <key.pem>"
                  " <peer-pin>\n";
-    std::cout << "  " << program << " secure-tunnel --config <file>\n"
+    std::cout << "  " << program << " secure-tunnel --config <file> [--json]\n"
               << "  " << program << " check-config <file>\n";
 #endif
 }
@@ -159,10 +159,45 @@ void runClient(const std::string &server_address)
     std::cout << "Peer replied: " << payloadText(*event.frame) << '\n';
 }
 
-void forwardTunnel(kryptalink::TunnelRuntime &runtime)
+// Escape control bytes and non-ASCII bytes so diagnostics always produce JSON.
+std::string jsonString(std::string_view value)
+{
+    constexpr std::string_view hex = "0123456789abcdef";
+    std::string result = "\"";
+    for (const char ch : value)
+    {
+        const auto byte = static_cast<unsigned char>(ch);
+        if (ch == '"' || ch == '\\')
+        {
+            result += '\\';
+            result += ch;
+        }
+        else if (byte < 32 || byte > 126)
+        {
+            result += "\\u00";
+            result += hex[byte >> 4];
+            result += hex[byte & 15];
+        }
+        else
+        {
+            result += ch;
+        }
+    }
+    result += '"';
+    return result;
+}
+
+void forwardTunnel(kryptalink::TunnelRuntime &runtime, bool json = false)
 {
     runtime.run(
-        [](const kryptalink::TunnelDiagnostic &diagnostic) {
+        [json](const kryptalink::TunnelDiagnostic &diagnostic) {
+            if (json)
+            {
+                std::cerr << "{\"event\":\"packet_dropped\",\"reason\":"
+                          << jsonString(kryptalink::tunnelDropReasonName(diagnostic.reason))
+                          << "}\n";
+                return;
+            }
             std::cerr << "Dropped "
                       << kryptalink::tunnelDropReasonName(diagnostic.reason)
                       << ": " << diagnostic.detail << '\n';
@@ -170,6 +205,17 @@ void forwardTunnel(kryptalink::TunnelRuntime &runtime)
         [] { return g_stop_requested != 0; });
 
     const kryptalink::TunnelStats stats = runtime.stats();
+    if (json)
+    {
+        std::cout << "{\"event\":\"tunnel_stopped\",\"tun_read\":" << stats.tun_packets_read
+                  << ",\"frames_sent\":" << stats.frames_sent
+                  << ",\"frames_received\":" << stats.frames_received
+                  << ",\"tun_written\":" << stats.tun_packets_written
+                  << ",\"dropped_tun\":" << stats.dropped_tun_packets
+                  << ",\"dropped_peer\":" << stats.dropped_peer_frames
+                  << ",\"poll_interruptions\":" << stats.poll_interruptions << "}\n";
+        return;
+    }
     std::cout << "Tunnel stopped: tun-read=" << stats.tun_packets_read
               << " frames-sent=" << stats.frames_sent
               << " frames-received=" << stats.frames_received
@@ -330,7 +376,7 @@ SecureOptions parseSecureOptions(const SecureFields &fields)
             fields[7], fields[8], fields[9], parseFingerprint(fields[10])};
 }
 
-void runSecureTunnel(const SecureOptions &options)
+void runSecureTunnel(const SecureOptions &options, bool json = false)
 {
     using namespace kryptalink;
     const SessionCredentials credentials{options.certificate.c_str(), options.key.c_str(),
@@ -352,6 +398,15 @@ void runSecureTunnel(const SecureOptions &options)
     TunDevice tun(options.tun_name);
     tun.create();
     TunnelRuntime runtime(tun, transport, options.session_id, &protection);
+    if (json)
+    {
+        std::cout << "{\"event\":\"tunnel_authenticated\",\"interface\":" << jsonString(tun.name())
+                  << ",\"data_port\":" << options.data_port
+                  << ",\"session_id\":" << jsonString(std::to_string(options.session_id))
+                  << ",\"mtu\":" << protection.plaintextLimit() << '}' << std::endl;
+        forwardTunnel(runtime, true);
+        return;
+    }
     std::cout << "Secure tunnel authenticated: interface=" << tun.name()
               << " data-port=" << options.data_port << " session=" << options.session_id
               << " mtu=" << protection.plaintextLimit() << std::endl;
@@ -369,6 +424,9 @@ int main(int argc, char *argv[])
     }
 
     const std::string mode = argv[1];
+    const bool json = mode == "secure-tunnel" && argc == 5 &&
+                      std::string_view(argv[2]) == "--config" &&
+                      std::string_view(argv[4]) == "--json";
 
     try
     {
@@ -419,9 +477,9 @@ int main(int argc, char *argv[])
         }
         if (mode == "secure-tunnel")
         {
-            if (argc == 4 && std::string_view(argv[2]) == "--config")
+            if (json || (argc == 4 && std::string_view(argv[2]) == "--config"))
             {
-                runSecureTunnel(parseSecureOptions(readSecureFields(argv[3])));
+                runSecureTunnel(parseSecureOptions(readSecureFields(argv[3])), json);
                 return EXIT_SUCCESS;
             }
             if (argc != 13)
@@ -445,6 +503,12 @@ int main(int argc, char *argv[])
     }
     catch (const std::exception &error)
     {
+        if (json)
+        {
+            std::cerr << "{\"event\":\"tunnel_failed\",\"detail\":"
+                      << jsonString(error.what()) << "}\n";
+            return EXIT_FAILURE;
+        }
         std::cerr << "Fatal error: " << error.what() << '\n';
         return EXIT_FAILURE;
     }

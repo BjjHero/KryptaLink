@@ -148,10 +148,10 @@ printf '%s\n' 'role=initiator' 'tun_name=krypta0' 'local_ip=192.0.2.2' \
     'ca=ca.pem' 'certificate=a.pem' 'private_key=a.key' "peer_pin=$b_pin" \
     >"$test_dir/a.conf"
 nsenter --net="/proc/${holders[0]}/ns/net" -- "$probe" secure-tunnel --config \
-    "$test_dir/a.conf" >"$test_dir/a.log" 2>&1 &
+    "$test_dir/a.conf" --json >"$test_dir/a.log" 2>&1 &
 peers+=("$!")
 wait_for_log "${peers[0]}" 'Secure tunnel authenticated' "$test_dir/b.log"
-wait_for_log "${peers[1]}" 'Secure tunnel authenticated' "$test_dir/a.log"
+wait_for_log "${peers[1]}" '"event":"tunnel_authenticated"' "$test_dir/a.log"
 
 for index in 0 1; do
     holder=${holders[index]}
@@ -168,7 +168,7 @@ in_net "${holders[1]}" ping -n -c 3 -W 2 10.77.0.1
 in_net "${holders[1]}" ping -n -c 1 -W 2 -M do -s 1356 10.77.0.1
 for role in a b; do
     for ((attempt=0; attempt<50; ++attempt)); do
-        drops=$(grep -c '^Dropped rejected-protected-packet:' "$test_dir/$role.log" || true)
+        drops=$(grep -c 'rejected-protected-packet' "$test_dir/$role.log" || true)
         if (( drops >= 16 )); then
             break
         fi
@@ -179,12 +179,28 @@ kill -TERM "${peers[@]}"
 for pid in "${peers[@]}"; do wait "$pid"; done
 peers=()
 
-for role in a b; do
-    echo "Peer $role"
-    grep '^Tunnel stopped:' "$test_dir/$role.log"
-    grep -Eq '^Tunnel stopped: tun-read=8 frames-sent=8 frames-received=24 tun-written=8 dropped-tun=0 dropped-peer=16$' \
-        "$test_dir/$role.log"
-done
+echo 'Peer a'
+python3 - "$test_dir/a.log" <<'PYTHON'
+import json
+import sys
+
+with open(sys.argv[1], encoding="ascii") as log:
+    events = [json.loads(line) for line in log]
+assert events[0] == {"event": "tunnel_authenticated", "interface": "krypta0",
+                     "data_port": 51820, "session_id": "6", "mtu": 1384}
+assert events[1:-1] == [
+    {"event": "packet_dropped", "reason": "rejected-protected-packet"}
+] * 16
+expected = {"event": "tunnel_stopped", "tun_read": 8, "frames_sent": 8,
+            "frames_received": 24, "tun_written": 8, "dropped_tun": 0,
+            "dropped_peer": 16}
+assert all(events[-1][field] == value for field, value in expected.items())
+print(json.dumps(events[-1]))
+PYTHON
+echo 'Peer b'
+grep '^Tunnel stopped:' "$test_dir/b.log"
+grep -Eq '^Tunnel stopped: tun-read=8 frames-sent=8 frames-received=24 tun-written=8 dropped-tun=0 dropped-peer=16$' \
+    "$test_dir/b.log"
 for holder in "${holders[@]}"; do
     if in_net "$holder" ip link show dev krypta0 2>/dev/null; then
         echo 'TUN interface remained after shutdown' >&2

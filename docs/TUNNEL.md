@@ -183,6 +183,42 @@ files, or creating TUN. A successful startup also requires valid, matching
 credentials and a reachable peer. Configure TUN addresses and MTU after
 startup using the interface helper above.
 
+### Structured diagnostics
+
+Append `--json` after the config filename to emit one JSON object per
+line. Startup and shutdown events go to stdout. Packet drops and fatal
+errors go to stderr. Use `2>&1` to collect both streams.
+
+```bash
+sudo ./build/kryptalink secure-tunnel --config peer.conf --json
+```
+
+Event names are `tunnel_authenticated`, `packet_dropped`, `tunnel_stopped`,
+and `tunnel_failed`. Drop events have a stable `reason` field. The shutdown
+event includes forwarding, drop, and interrupted-poll counters. Session IDs
+are decimal strings to preserve the full 64-bit value in JSON consumers.
+
+### Setup and teardown
+
+1. Keep both peer configurations and private keys in directories accessible
+   only to their owners. Use mode `0600` for private keys. Validate the
+   configuration as your normal user and use absolute paths when invoking
+   the binary from a service or another working directory.
+2. Start the responder and then the initiator in separate foreground
+   terminals. The process that creates TUN needs networking privileges in
+   its namespace. Use a dedicated lab namespace where possible. The
+   repository test uses temporary namespaces and grants no persistent
+   capabilities to the binary. Avoid applying persistent file capabilities
+   to shared or user-writable executables.
+3. After both peers report authentication, configure each TUN address with
+   the helper above. The example uses a connected /30 route and MTU 1384.
+   Verify traffic through the tunnel IPs and inspect the drop counters.
+4. Stop each foreground process with Ctrl+C or send SIGTERM to that
+   process. Inspect the final counters. Verify that `ip link show dev
+   krypta0` reports the interface is gone and that neither configured UDP
+   port appears in `ss -uan`. The process owns the non-persistent interface
+   and its sockets, so they close with it.
+
 ## Drop categories and counters
 
 The runtime distinguishes oversized or invalid local packets from malformed,

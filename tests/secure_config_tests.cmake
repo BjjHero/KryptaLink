@@ -38,3 +38,12 @@ string(REPLACE "${peer_pin}" "bad" invalid_pin "${valid}")
 check_config("${invalid_pin}" 1)
 string(REPEAT "x" 16385 oversized)
 check_config("${oversized}" 1)
+
+file(WRITE "${config}" "${missing}")
+execute_process(COMMAND "${KRYPTALINK}" secure-tunnel --config "${config}" --json
+    RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE error)
+file(REMOVE "${config}")
+if(NOT "${result}" STREQUAL "1" OR NOT "${output}" STREQUAL "" OR
+   NOT error MATCHES "^\\{\"event\":\"tunnel_failed\",\"detail\":\"missing config field: session_id\"\\}")
+    message(FATAL_ERROR "Invalid config did not produce the expected JSON diagnostic\n${output}${error}")
+endif()

@@ -21,7 +21,7 @@ remains unverified.
 | M4 · Cleartext tunnel | Complete | Bidirectional IPv4 forwarding verified on two Ubuntu VMs |
 | M5 · Authenticated sessions | Complete | Peer certificate authentication and directional key agreement demonstrated between VMs |
 | M6 · Encrypted data plane | Complete | Bidirectional encrypted IPv4 through real TUN devices, with tamper and replay rejection |
-| M7 · Configuration and operations | In progress | Peer config files and validation are implemented. Operational setup and diagnostics remain. |
+| M7 · Configuration and operations | In progress | Peer config files, validation, structured logs, and an operator runbook |
 | M8 · Multi-client server | Planned | Concurrent peers with isolated sessions |
 | M9 · v1.0 release hardening | Planned | Fuzzing, performance checks, packaging, and security review |
 

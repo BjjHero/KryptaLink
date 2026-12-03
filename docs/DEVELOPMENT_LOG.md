@@ -682,8 +682,12 @@ On 2026-12-03, all six CTest groups passed in WSL with GCC and OpenSSL
 and a positional-CLI responder, including maximum-size IPv4 packets,
 modified records, replays, and cleanup.
 
-Interface address and MTU setup still use the interface helper. Structured
-diagnostics and packaged least-privilege setup and teardown remain open.
+The secure config command now accepts `--json` for startup, drop, failure,
+and shutdown events. All six CTest groups passed in WSL, including a JSON
+startup-error check. The real-TUN test validated 16 JSON drop events and
+startup and shutdown records while the other peer used default text logs.
+The runbook documents foreground setup and teardown. A packaged
+least-privilege deployment remains open.
 
 ## Documentation standard for future milestones
 
