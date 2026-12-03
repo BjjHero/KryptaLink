@@ -808,8 +808,6 @@ The committed [acceptance record](VM_SECURE_ACCEPTANCE_LOG.md) links retained
 public logs. All M4 records and files were preserved. The encrypted two-VM
 deployment is now verified for this checkpoint.
 
-## Documentation standard for future milestones
-
 ## M8 - Static multi-client hub
 
 Branch: `milestone/m8-multiclient-server`, based on M7 plus the VM acceptance
@@ -848,6 +846,12 @@ The original packaged two-peer encrypted regression also passed, including
 hub scope. Multi-VM hub operation, dynamic/shared-port clients, transparent
 roaming, direct client-to-client forwarding, and the new hub unit's actual
 systemd lifecycle have not been verified or added by this checkpoint.
+
+## M9 - Release hardening
+
+Branch `milestone/m9-release-hardening` builds on M8 checkpoint `4df30f4`. On 2026-12-03 all eight optimized and sanitized test groups passed. The sanitized hub service passed active restart and failed-start cleanup. The [release checks](RELEASE_CHECKS.md) record bounded fuzzing, benchmark and archive results. Dependency assessment and external review remain open.
+
+## Documentation standard for future milestones
 
 Every completed milestone must update this journal with:
 

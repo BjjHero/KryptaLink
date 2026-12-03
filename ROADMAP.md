@@ -124,8 +124,7 @@ documented commands without changing source code.
 **Status:** Complete for a static IPv4 hub with up to 32 configured clients.
 Independent sessions, exact host routes, source authorization, idle expiry,
 retry and reconnect passed eight CTest groups and a three-node real-TUN
-namespace lab. Direct client-to-client forwarding is denied. A multi-VM hub
-deployment and the hub systemd template's live lifecycle remain unverified.
+namespace lab. Direct client-to-client forwarding is denied. The hub systemd lifecycle passed in WSL. A multi-VM hub deployment remains unverified.
 
 - Maintain an isolated session and replay state for each authorized peer.
 - Route tunnel traffic to the correct peer.
@@ -136,6 +135,8 @@ deployment and the hub systemd template's live lifecycle remain unverified.
 without state or routing leakage.
 
 ## M9 - v1.0 release hardening
+
+**Status:** In progress. See [release checks](docs/RELEASE_CHECKS.md) for measured results and outstanding release gates.
 
 - Run address and undefined-behavior sanitizers.
 - Fuzz frame and handshake parsers.

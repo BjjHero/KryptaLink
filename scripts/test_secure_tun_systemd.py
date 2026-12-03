@@ -31,6 +31,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("report_directory", type=Path)
+    parser.add_argument("--hub", action="store_true", help="exercise the hub service with a one-peer config on each side")
     args = parser.parse_args()
     if os.geteuid() != 0:
         parser.error("requires explicit approval and root; uses runtime systemd units")
@@ -78,7 +79,7 @@ def main():
         current = [run("systemctl", "show", "-p", "InvocationID", "--value", unit).strip()
                    for unit in units]
         invocations.extend(current)
-        until(lambda: all(any(e["event"] == "tunnel_authenticated" for e in events(i))
+        until(lambda: all(any(e["event"] == ("peer_authenticated" if args.hub else "tunnel_authenticated") for e in events(i))
                           for i in current), "both peers authenticated")
         return current
 
@@ -130,7 +131,14 @@ def main():
             os.chown(config / "peer.conf", 0, owner.pw_gid)
             os.chmod(config / "peer.conf", 0o640)
             (config / "network.env").write_text(f"TUN_ADDRESS=10.77.0.{index + 1}/30\n")
-            unit = (source / "packaging/kryptalink@.service").read_text()
+            if args.hub:
+                (config / "hub.conf").write_text(f"tun_name={name}\nlocal_ip=192.0.2.{index+1}\n"
+                    f"tunnel_ip=10.77.0.{index+1}\nca=ca.pem\ncertificate=peer.pem\nprivate_key=peer.key\n"
+                    f"idle_timeout_seconds=300\npeer={'initiator' if index == 0 else 'responder'},"
+                    f"192.0.2.{2-index},51821,51820,7,10.77.0.{2-index},{pins[1-index]}\n")
+                os.chown(config / "hub.conf", 0, owner.pw_gid)
+                os.chmod(config / "hub.conf", 0o640)
+            unit = (source / ("packaging/kryptalink-hub@.service" if args.hub else "packaging/kryptalink@.service")).read_text()
             unit = unit.replace("/usr/local/bin/kryptalink", str(base / "kryptalink"))
             unit = unit.replace("/usr/local/libexec/kryptalink-tun", str(base / "kryptalink-tun"))
             unit = unit.replace("/etc/kryptalink", str(base))
@@ -167,14 +175,18 @@ def main():
             for index, invocation in enumerate(current):
                 log = journal(invocation)
                 (report / f"{cycle}-{index}.log").write_text(log)
-                stopped = [e for e in events(invocation) if e["event"] == "tunnel_stopped"]
-                assert len(stopped) == 1 and stopped[0]["tun_written"] == 8, stopped
+                stopped = [e for e in events(invocation) if e["event"] == ("hub_stopped" if args.hub else "tunnel_stopped")]
+                assert len(stopped) == 1 and stopped[0]["delivered" if args.hub else "tun_written"] == 8, stopped
             print(f"PASS: {cycle} shutdown counters and cleanup", flush=True)
         # A credential failure must also run privileged teardown.
-        (base / instances[0] / "peer.key").unlink()
+        if args.hub:
+            config = base / instances[0] / "hub.conf"
+            config.write_text(config.read_text().replace("local_ip=192.0.2.1", "local_ip=192.0.2.99"))
+        else:
+            (base / instances[0] / "peer.key").unlink()
         run("systemctl", "start", units[0], check=False)
         until(lambda: run("systemctl", "is-failed", units[0], check=False).strip() == "failed",
-              "missing-key startup failure")
+              "post-setup startup failure")
         until(lambda: run("systemctl", "show", "-p", "SubState", "--value", units[0]).strip()
               == "failed", "failure cleanup")
         assert_clean()

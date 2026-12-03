@@ -1,14 +1,14 @@
 # KryptaLink
 
 KryptaLink is a low-level VPN and secure networking project built from
-scratch in modern C++. It connects two statically configured Linux peers
+scratch in modern C++. It connects statically configured Linux peers
 through TUN interfaces and carries IPv4 packets over UDP.
 
-**Current status:** M0–M7 are complete. The secure tunnel authenticates peers
+**Current status:** M0–M8 are complete. The secure tunnel authenticates peers
 with mutual DTLS 1.2,
 encrypts packets with AES-256-GCM, and rejects replays. It passed bidirectional
 traffic and rejection tests through real TUN devices in isolated WSL network
-namespaces. A separate two-VM encrypted run remains unverified.
+namespaces. The encrypted two-peer service also passed on two Ubuntu VMs. The static hub passed a three-node namespace lab with two concurrent clients.
 
 ---
 
@@ -76,10 +76,10 @@ The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
 - [x] M5 · Authenticated sessions and directional key derivation
 - [x] M6 · Encrypted data plane and replay protection, verified in Linux namespaces
 - [x] M7 · Configuration and operations, with packaged least-privilege setup verified in Linux namespaces
-- [ ] M8 · Multi-client server
-- [ ] M9 · v1.0 release hardening
+- [x] M8 · Static multi-client hub with isolated sessions and reconnect
+- [ ] M9 · Release hardening. Dependency scanning and independent security review remain open.
 
-See the [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md).
+See the [multi-client setup guide](docs/MULTI_CLIENT.md), [encrypted VM acceptance record](docs/VM_SECURE_ACCEPTANCE_LOG.md), [release checks](docs/RELEASE_CHECKS.md), [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md).
 
 ---
 

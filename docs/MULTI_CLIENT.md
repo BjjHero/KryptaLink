@@ -121,5 +121,4 @@ bidirectional maximum-MTU traffic, idle expiry, fresh sessions, cross-client
 certificate rejection and reconnect while the other client keeps forwarding.
 Temporary credentials and namespace processes are removed. The earlier
 [two-VM acceptance](VM_SECURE_ACCEPTANCE_LOG.md) covers the two-peer mode;
-it is not a three-VM acceptance claim. The hub's systemd template also needs its
-own live service deployment validation before claiming equivalence to M7.
+it is not a three-VM acceptance claim. The hub service also passed start, active restart, stop and failed-start cleanup in WSL with one configured peer per instance.
