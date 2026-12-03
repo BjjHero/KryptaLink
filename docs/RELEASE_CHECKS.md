@@ -33,3 +33,9 @@ A fresh OpenSCAP WSL evaluation returned no applicable USN patch notices. Each V
 ## Post-reboot verification
 
 Both VMs now run 6.8.0-151-generic with no reboot-required marker. Each VM passed all six M7 CTest groups after reboot. The active kernel meets the fixed-version thresholds for USN-8729-1, USN-8817-1, USN-8903-1, USN-8917-1, USN-9022-1 and USN-9173-1. Version 6.8.0-138 kernel packages remain installed as a bootable fallback and retain the six package-level findings. Removing those packages requires an operator decision. WSL has 658 false definitions and one operating-system identification result. Each VM manifest has 1,724 false definitions and six true patch definitions, with no error or unknown results. The earlier JSON count summaries were regenerated to correct a PowerShell automatic-variable collision. Independent protocol and security review remains outstanding.
+
+## Post-cleanup advisory results
+
+Both VMs run 6.8.0-151-generic. The owner purged the old 6.8.0-138 images, modules and headers. Package audits are clean and the old module directories are gone. Fresh package inventories from both VMs were evaluated against the downloaded Canonical Ubuntu 24.04 USN OCI feed. Each evaluation returned 1,730 false definitions, zero true patch definitions, zero errors and zero unknown results. WSL returned 658 false definitions and one operating-system identification result, with no applicable patch notice. Public summaries are retained under evidence/m9-2026-12-03/post-cleanup. These findings cover the downloaded USN feed and collected package versions.
+
+The independent protocol and security review is the remaining M9 release requirement. Its scope and required evidence are documented in [SECURITY_REVIEW.md](SECURITY_REVIEW.md).

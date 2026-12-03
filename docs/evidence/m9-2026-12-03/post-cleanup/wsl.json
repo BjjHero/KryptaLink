@@ -1,0 +1,17 @@
+{
+  "environment": "wsl",
+  "definitions": 659,
+  "counts": {
+    "true": 1,
+    "false": 658,
+    "error": 0,
+    "unknown": 0
+  },
+  "applicable": [
+    {
+      "id": "oval:com.ubuntu.resolute:def:100",
+      "result": "true",
+      "title": "Check that Ubuntu 26.04 LTS (resolute) is installed."
+    }
+  ]
+}

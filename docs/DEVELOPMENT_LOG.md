@@ -872,3 +872,7 @@ The resumed OpenSCAP evaluation completed with 16 applicable notices for the wid
 ### M9 post-reboot assessment
 
 Both VMs booted kernel 6.8.0-151-generic and passed six CTest groups each. Their active kernel meets all six flagged notice thresholds. Retained 6.8.0-138 fallback packages keep the installed-package findings open pending an operator cleanup decision. Corrected scan summaries report no error or unknown results. Independent security review remains outstanding.
+
+### M9 post-cleanup scans
+
+On 2026-12-03, both VM inventories passed the Canonical USN OCI evaluation with 1,730 false definitions and zero applicable patch notices, errors or unknowns after the owner removed old kernel images, modules and headers. WSL also had zero applicable patch notices. The running VM kernels remain 6.8.0-151 and package audits are clean. Summaries are committed under docs/evidence/m9-2026-12-03/post-cleanup. Independent protocol/security review remains pending.
