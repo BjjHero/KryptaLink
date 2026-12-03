@@ -143,9 +143,12 @@ for ((attempt=0; attempt<100; ++attempt)); do
     kill -0 "${peers[0]}"
     sleep 0.02
 done
-nsenter --net="/proc/${holders[0]}/ns/net" -- "$probe" secure-tunnel initiator krypta0 \
-    192.0.2.2 192.0.2.1 51821 51820 6 "$test_dir/ca.pem" \
-    "$test_dir/a.pem" "$test_dir/a.key" "$b_pin" >"$test_dir/a.log" 2>&1 &
+printf '%s\n' 'role=initiator' 'tun_name=krypta0' 'local_ip=192.0.2.2' \
+    'peer_ip=192.0.2.1' 'control_port=51821' 'data_port=51820' 'session_id=6' \
+    'ca=ca.pem' 'certificate=a.pem' 'private_key=a.key' "peer_pin=$b_pin" \
+    >"$test_dir/a.conf"
+nsenter --net="/proc/${holders[0]}/ns/net" -- "$probe" secure-tunnel --config \
+    "$test_dir/a.conf" >"$test_dir/a.log" 2>&1 &
 peers+=("$!")
 wait_for_log "${peers[0]}" 'Secure tunnel authenticated' "$test_dir/b.log"
 wait_for_log "${peers[1]}" 'Secure tunnel authenticated' "$test_dir/a.log"

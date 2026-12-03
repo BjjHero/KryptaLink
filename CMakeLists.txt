@@ -97,6 +97,9 @@ if(BUILD_TESTING)
         target_link_libraries(kryptalink_encrypted_data_tests PRIVATE kryptalink_data_plane)
         kryptalink_enable_warnings(kryptalink_encrypted_data_tests)
         add_test(NAME encrypted_data COMMAND kryptalink_encrypted_data_tests)
+        add_test(NAME secure_config COMMAND "${CMAKE_COMMAND}"
+            "-DKRYPTALINK=$<TARGET_FILE:kryptalink>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/secure_config_tests.cmake")
     endif()
 
     add_executable(

@@ -147,6 +147,42 @@ real loopback UDP. The M6 namespace acceptance test uses two real TUN devices
 and verifies bidirectional IPv4 delivery, rejected records, and cleanup.
 See the [M6 development log](DEVELOPMENT_LOG.md#m6---encrypted-data-plane).
 
+## Peer configuration (M7)
+
+The secure build accepts a config file with one `key=value` pair per line.
+Each field is required once. Blank lines and full-line `#` comments are
+allowed. Paths for the CA, certificate, and key are relative to the config
+file directory unless absolute. Use a dedicated config and credentials on each
+peer. Keep the private key readable only by its owner.
+
+```ini
+role=initiator
+tun_name=krypta0
+local_ip=192.168.56.101
+peer_ip=192.168.56.102
+control_port=51821
+data_port=51820
+session_id=6
+ca=certs/ca.pem
+certificate=certs/krypta-a.pem
+private_key=certs/krypta-a.key
+peer_pin=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+```
+
+Replace the example pin with the expected peer's certificate fingerprint.
+On the responder, reverse the IP values, set `role=responder`, and use its
+own certificate and key and the initiator's pin.
+
+```bash
+./build/kryptalink check-config peer.conf
+sudo ./build/kryptalink secure-tunnel --config peer.conf
+```
+
+`check-config` validates settings without opening sockets, reading credential
+files, or creating TUN. A successful startup also requires valid, matching
+credentials and a reachable peer. Configure TUN addresses and MTU after
+startup using the interface helper above.
+
 ## Drop categories and counters
 
 The runtime distinguishes oversized or invalid local packets from malformed,

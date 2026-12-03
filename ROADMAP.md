@@ -105,7 +105,8 @@ modified or replayed packets without delivering them to TUN.
 
 ## M7 - Configuration and operations
 
-**Status:** Next
+**Status:** In progress. Secure peer config files and a settings check are
+available. Structured diagnostics and operator setup remain pending.
 
 - Add configuration for interfaces, addresses, peers, keys, endpoints, and MTU.
 - Add structured logging, signal handling, and clean shutdown.

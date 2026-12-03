@@ -1,0 +1,40 @@
+string(REPEAT "a" 64 peer_pin)
+set(valid "# Secure tunnel configuration
+role = initiator
+tun_name = krypta0
+local_ip = 192.0.2.1
+peer_ip = 192.0.2.2
+control_port = 51821
+data_port = 51820
+session_id = 6
+ca = certs/ca.pem
+certificate = certs/a.pem
+private_key = certs/a.key
+peer_pin = ${peer_pin}
+")
+set(config "${CMAKE_CURRENT_BINARY_DIR}/secure-config-test.conf")
+
+function(check_config contents expected)
+    file(WRITE "${config}" "${contents}")
+    execute_process(COMMAND "${KRYPTALINK}" check-config "${config}"
+        RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE error)
+    file(REMOVE "${config}")
+    if(NOT "${result}" STREQUAL "${expected}")
+        message(FATAL_ERROR "Expected ${expected}, got ${result}\n${output}${error}")
+    endif()
+endfunction()
+
+string(REPLACE "\n" "\r\n" crlf "${valid}")
+check_config("${crlf}" 0)
+check_config("${valid}role = responder\n" 1)
+check_config("${valid}unknown = value\n" 1)
+string(REPLACE "session_id = 6" "# no session ID" missing "${valid}")
+check_config("${missing}" 1)
+string(REPLACE "data_port = 51820" "data_port = 51821" same_port "${valid}")
+check_config("${same_port}" 1)
+string(REPLACE "192.0.2.2" "example.test" invalid_ip "${valid}")
+check_config("${invalid_ip}" 1)
+string(REPLACE "${peer_pin}" "bad" invalid_pin "${valid}")
+check_config("${invalid_pin}" 1)
+string(REPEAT "x" 16385 oversized)
+check_config("${oversized}" 1)

@@ -3,7 +3,7 @@
 KryptaLink is a C++20 project building a point-to-point IPv4 VPN over Linux
 TUN and UDP. Its first release targets two statically configured Linux peers.
 
-**Project status.** M0 through M6 are complete. M7 is next. The
+**Project status.** M0 through M6 are complete. M7 is in progress. The
 `secure-tunnel` command authenticates the peer with mutual DTLS and uses the
 resulting directional keys for AES-256-GCM packet protection. The forwarding
 path passed automated loopback tests and a real-TUN test between two isolated
@@ -21,7 +21,7 @@ remains unverified.
 | M4 · Cleartext tunnel | Complete | Bidirectional IPv4 forwarding verified on two Ubuntu VMs |
 | M5 · Authenticated sessions | Complete | Peer certificate authentication and directional key agreement demonstrated between VMs |
 | M6 · Encrypted data plane | Complete | Bidirectional encrypted IPv4 through real TUN devices, with tamper and replay rejection |
-| M7 · Configuration and operations | Next | Operator configuration and least-privilege setup |
+| M7 · Configuration and operations | In progress | Peer config files and validation are implemented. Operational setup and diagnostics remain. |
 | M8 · Multi-client server | Planned | Concurrent peers with isolated sessions |
 | M9 · v1.0 release hardening | Planned | Fuzzing, performance checks, packaging, and security review |
 
@@ -48,7 +48,7 @@ bytes. Real TUN operation requires Linux networking privileges.
 ## Protocol and lab guides
 
 - [Frame format and encrypted records](docs/PROTOCOL.md)
-- [Tunnel architecture and secure CLI arguments](docs/TUNNEL.md)
+- [Tunnel architecture, secure CLI, and peer configuration](docs/TUNNEL.md)
 - [VirtualBox setup](docs/VM_SETUP_VIRTUALBOX.md)
 - [Two-VM test plan](docs/VM_TESTING.md)
 - [M4 cleartext acceptance evidence](docs/VM_ACCEPTANCE_LOG.md)

@@ -5,6 +5,9 @@
 
 #ifdef KRYPTALINK_ENABLE_DATA_PLANE
 #include "encrypted_data.hpp"
+#include <array>
+#include <filesystem>
+#include <fstream>
 #endif
 
 #include <charconv>
@@ -48,6 +51,8 @@ void printUsage(const char *program)
               << " secure-tunnel <initiator|responder> <tun-name> <local-ip> <peer-ip>"
                  " <control-port> <data-port> <session-id> <ca.pem> <cert.pem> <key.pem>"
                  " <peer-pin>\n";
+    std::cout << "  " << program << " secure-tunnel --config <file>\n"
+              << "  " << program << " check-config <file>\n";
 #endif
 }
 
@@ -210,42 +215,145 @@ void runTunnel(
 }
 
 #ifdef KRYPTALINK_ENABLE_DATA_PLANE
-void runSecureTunnel(char *argv[])
+struct SecureOptions
+{
+    kryptalink::SessionRole role;
+    std::string tun_name;
+    std::string local_ip;
+    std::string peer_ip;
+    std::uint16_t control_port;
+    std::uint16_t data_port;
+    std::uint64_t session_id;
+    std::string ca;
+    std::string certificate;
+    std::string key;
+    kryptalink::CertificateFingerprint pin;
+};
+
+constexpr std::array<std::string_view, 11> kSecureFields{
+    "role", "tun_name", "local_ip", "peer_ip", "control_port", "data_port",
+    "session_id", "ca", "certificate", "private_key", "peer_pin",
+};
+using SecureFields = std::array<std::string, kSecureFields.size()>;
+
+std::string_view trimConfig(std::string_view value)
+{
+    const auto first = value.find_first_not_of(" \t\r");
+    if (first == std::string_view::npos)
+    {
+        return {};
+    }
+    return value.substr(first, value.find_last_not_of(" \t\r") - first + 1);
+}
+
+SecureFields readSecureFields(const std::filesystem::path &path)
+{
+    std::ifstream input(path, std::ios::binary);
+    if (!input)
+    {
+        throw std::runtime_error("cannot open config: " + path.string());
+    }
+    constexpr std::size_t max_config = 16 * 1024;
+    std::array<char, max_config + 1> bytes{};
+    input.read(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+    const auto size = static_cast<std::size_t>(input.gcount());
+    if (input.bad() || size > max_config)
+    {
+        throw std::runtime_error("cannot read config or it exceeds 16 KiB");
+    }
+    auto remaining = std::string_view(bytes.data(), size);
+    if (remaining.find('\0') != std::string_view::npos)
+    {
+        throw std::invalid_argument("config contains a NUL byte");
+    }
+
+    SecureFields fields;
+    for (std::size_t line = 1; !remaining.empty(); ++line)
+    {
+        const auto end = remaining.find('\n');
+        const auto entry = trimConfig(remaining.substr(0, end));
+        remaining = end == std::string_view::npos ? std::string_view{} : remaining.substr(end + 1);
+        if (entry.empty() || entry.front() == '#')
+        {
+            continue;
+        }
+        const auto separator = entry.find('=');
+        const auto name = trimConfig(entry.substr(0, separator));
+        const auto value = separator == std::string_view::npos
+            ? std::string_view{} : trimConfig(entry.substr(separator + 1));
+        std::size_t index = 0;
+        while (index < kSecureFields.size() && kSecureFields[index] != name)
+        {
+            ++index;
+        }
+        if (index == fields.size() || value.empty() || !fields[index].empty())
+        {
+            throw std::invalid_argument("unknown, empty, or duplicate config field on line " +
+                                        std::to_string(line));
+        }
+        fields[index] = value;
+    }
+    for (std::size_t index = 0; index < fields.size(); ++index)
+    {
+        if (fields[index].empty())
+        {
+            throw std::invalid_argument("missing config field: " + std::string(kSecureFields[index]));
+        }
+    }
+    for (const auto index : {7U, 8U, 9U})
+    {
+        fields[index] = (path.parent_path() / fields[index]).lexically_normal().string();
+    }
+    return fields;
+}
+
+SecureOptions parseSecureOptions(const SecureFields &fields)
 {
     using namespace kryptalink;
-    const std::string_view role_text = argv[2];
+    const std::string_view role_text = fields[0];
     if (role_text != "initiator" && role_text != "responder")
     {
         throw std::invalid_argument("secure tunnel role must be initiator or responder");
     }
     const auto role = role_text == "responder" ? SessionRole::Responder : SessionRole::Initiator;
-    const auto control_port = parseUnsigned<std::uint16_t>(argv[6], "control port");
-    const auto data_port = parseUnsigned<std::uint16_t>(argv[7], "data port");
-    const auto session_id = parseUnsigned<std::uint64_t>(argv[8], "session ID");
+    const auto control_port = parseUnsigned<std::uint16_t>(fields[4].c_str(), "control port");
+    const auto data_port = parseUnsigned<std::uint16_t>(fields[5].c_str(), "data port");
+    const auto session_id = parseUnsigned<std::uint64_t>(fields[6].c_str(), "session ID");
     if (control_port == 0 || data_port == 0 || control_port == data_port || session_id == 0)
     {
         throw std::invalid_argument("secure tunnel requires different nonzero ports and a nonzero session ID");
     }
+    static_cast<void>(TunDevice(fields[1]));
+    static_cast<void>(sessionAddress(fields[2].c_str(), control_port));
+    static_cast<void>(sessionAddress(fields[3].c_str(), control_port));
+    return {role, fields[1], fields[2], fields[3], control_port, data_port, session_id,
+            fields[7], fields[8], fields[9], parseFingerprint(fields[10])};
+}
 
-    const SessionCredentials credentials{argv[10], argv[11], parseFingerprint(argv[12])};
-    auto control = bindSessionSocket(sessionAddress(argv[4], control_port));
-    const auto remote = sessionAddress(argv[5], control_port);
-    UdpTransport transport(data_port, argv[4]);
-    transport.connectPeer(argv[5], data_port);
+void runSecureTunnel(const SecureOptions &options)
+{
+    using namespace kryptalink;
+    const SessionCredentials credentials{options.certificate.c_str(), options.key.c_str(),
+                                         options.pin};
+    auto control = bindSessionSocket(sessionAddress(options.local_ip.c_str(), options.control_port));
+    const auto remote = sessionAddress(options.peer_ip.c_str(), options.control_port);
+    UdpTransport transport(options.data_port, options.local_ip);
+    transport.connectPeer(options.peer_ip, options.data_port);
 
     installSignalHandlers();
-    EncryptedData protection(session_id, establishSession(std::move(control), remote, credentials,
-                                                           argv[9], role));
+    EncryptedData protection(options.session_id,
+                             establishSession(std::move(control), remote, credentials,
+                                              options.ca.c_str(), options.role));
     if (g_stop_requested != 0)
     {
         return;
     }
 
-    TunDevice tun(argv[3]);
+    TunDevice tun(options.tun_name);
     tun.create();
-    TunnelRuntime runtime(tun, transport, session_id, &protection);
+    TunnelRuntime runtime(tun, transport, options.session_id, &protection);
     std::cout << "Secure tunnel authenticated: interface=" << tun.name()
-              << " data-port=" << data_port << " session=" << session_id
+              << " data-port=" << options.data_port << " session=" << options.session_id
               << " mtu=" << protection.plaintextLimit() << std::endl;
     forwardTunnel(runtime);
 }
@@ -303,14 +411,30 @@ int main(int argc, char *argv[])
         }
 
 #ifdef KRYPTALINK_ENABLE_DATA_PLANE
+        if (mode == "check-config" && argc == 3)
+        {
+            static_cast<void>(parseSecureOptions(readSecureFields(argv[2])));
+            std::cout << "Secure tunnel configuration is valid.\n";
+            return EXIT_SUCCESS;
+        }
         if (mode == "secure-tunnel")
         {
+            if (argc == 4 && std::string_view(argv[2]) == "--config")
+            {
+                runSecureTunnel(parseSecureOptions(readSecureFields(argv[3])));
+                return EXIT_SUCCESS;
+            }
             if (argc != 13)
             {
                 printUsage(argv[0]);
                 return EXIT_FAILURE;
             }
-            runSecureTunnel(argv);
+            SecureFields fields;
+            for (std::size_t index = 0; index < fields.size(); ++index)
+            {
+                fields[index] = argv[index + 2];
+            }
+            runSecureTunnel(parseSecureOptions(fields));
             return EXIT_SUCCESS;
         }
 #endif

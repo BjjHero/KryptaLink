@@ -666,6 +666,25 @@ The namespace result satisfies the roadmap gate for M6. The separate
 VirtualBox run remains unverified because VM A requires interactive sudo
 and VM B timed out over SSH during the readiness check.
 
+## M7 - Configuration and operations
+
+**Branch:** `milestone/m7-configuration-operations`
+
+The secure tunnel accepts a peer settings file. The positional CLI and the
+file entry point share validation for the role, interface name, IPv4
+addresses, ports, session ID, and certificate pin. File paths resolve
+relative to the configuration file. `check-config` checks settings without
+opening a socket or testing credentials. The [operator example](TUNNEL.md#peer-configuration-m7)
+shows both commands and how to adapt the settings for the other peer.
+
+On 2026-12-03, all six CTest groups passed in WSL with GCC and OpenSSL
+3.5.5. The real-TUN namespace regression passed with a config-file initiator
+and a positional-CLI responder, including maximum-size IPv4 packets,
+modified records, replays, and cleanup.
+
+Interface address and MTU setup still use the interface helper. Structured
+diagnostics and packaged least-privilege setup and teardown remain open.
+
 ## Documentation standard for future milestones
 
 Every completed milestone must update this journal with:
