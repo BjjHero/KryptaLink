@@ -219,6 +219,91 @@ are decimal strings to preserve the full 64-bit value in JSON consumers.
    port appears in `ss -uan`. The process owns the non-persistent interface
    and its sockets, so they close with it.
 
+### Packaged least-privilege operation (M7)
+
+The secure build installs the binary, a network helper, a systemd template,
+and examples. Use the default `/usr/local` install prefix: the unit refers to
+that location. Requirements are Python 3, iproute2, systemd, OpenSSL 3 runtime
+libraries, and `/dev/net/tun`. For a different prefix, adjust both executable
+paths in the installed unit before use. Installation never starts a service,
+creates an account, installs credentials, or changes networking automatically.
+
+```bash
+cmake -S . -B build -DKRYPTALINK_BUILD_DATA_PLANE=ON
+cmake --build build --parallel
+sudo cmake --install build
+sudo useradd --system --user-group --no-create-home --shell /usr/sbin/nologin kryptalink
+sudo install -d -o root -g kryptalink -m 0750 /etc/kryptalink/krypta0
+sudo install -o root -g root -m 0644 /usr/local/share/kryptalink/examples/network.env.example /etc/kryptalink/krypta0/network.env
+sudo install -o root -g kryptalink -m 0640 /usr/local/share/kryptalink/examples/peer.conf.example /etc/kryptalink/krypta0/peer.conf
+```
+
+Skip account creation if that dedicated account already exists. Edit both files
+as administrator. The service instance (`krypta0`), `tun_name`, and helper
+interface must agree. Set the local tunnel address/prefix in `network.env`;
+only `TUN_ADDRESS` belongs there. This root-owned file controls privileged
+setup, so never grant the service user write access to it or its directory.
+Install each peer's CA, certificate, and private key beside `peer.conf` under
+the names configured there, owned by `kryptalink:kryptalink`, with mode `0600`
+for the private key. Do not install the CA signing key. Only the dedicated
+service user and root should be able to read that private key. Use root-owned,
+non-user-writable installed binaries and helper files.
+
+```bash
+sudo -u kryptalink /usr/local/bin/kryptalink check-config /etc/kryptalink/krypta0/peer.conf
+sudo systemctl daemon-reload
+sudo systemctl start kryptalink@krypta0
+sudo journalctl -u kryptalink@krypta0 -o cat
+```
+
+Start the responder before the initiator, within the handshake deadline.
+`check-config` checks syntax; startup checks the credentials and handshake.
+The service's privileged preparation command creates a persistent TUN owned
+by `kryptalink`, marks it, disables IPv6 on that interface, sets MTU 1384, and
+adds the configured address and its connected route. It refuses existing
+interfaces. The forwarding process then attaches as the service user with
+empty capability sets and `NoNewPrivileges`; it has no `CAP_NET_ADMIN`, needs
+no file capabilities, and cannot create arbitrary interfaces. Ownership of a
+persistent TUN lets that user attach to it without networking capabilities.
+The helper grants no forwarding, NAT, firewall, or default-route changes.
+All instances share the dedicated service account; separate trust domains
+require separate accounts and adapted units.
+
+```bash
+sudo systemctl stop kryptalink@krypta0
+ip link show dev krypta0  # expected: no such interface
+ss -uan                   # verify the configured UDP ports are absent
+```
+
+systemd stops the process before its privileged cleanup command removes the
+marked TUN and connected route. Cleanup also runs after a failed start and is
+idempotent when the interface is absent. It refuses unrelated interfaces.
+Persistent devices survive a process crash, so always use service stop/cleanup;
+closing the descriptor alone does not remove this packaged interface. If a
+machine loses power the kernel removes it; no persistent host network config
+is written. Diagnose startup failures with the journal and restart both peers
+to establish fresh session keys. Automatic restart is deliberately disabled.
+
+For a foreground deployment, run the helper as administrator, start the binary
+as the named owner, then stop the process before calling `down`:
+
+```bash
+sudo /usr/local/libexec/kryptalink-tun up krypta0 10.77.0.1/30 kryptalink
+sudo -u kryptalink /usr/local/bin/kryptalink secure-tunnel --config /etc/kryptalink/krypta0/peer.conf --json
+# After stopping that process:
+sudo /usr/local/libexec/kryptalink-tun down krypta0
+```
+
+The isolated lab exercises this same helper with `--packaged`. It strips every
+capability before starting both forwarding processes and checks their live
+capability state, traffic, rejection counters, and explicit cleanup. UID 0 in
+that lab maps only to the invoking WSL user; it is not host root. The lab does
+not boot systemd or verify a two-VM service deployment.
+
+```bash
+bash scripts/test_secure_tun_namespaces.sh ./build/kryptalink --packaged
+```
+
 ## Drop categories and counters
 
 The runtime distinguishes oversized or invalid local packets from malformed,

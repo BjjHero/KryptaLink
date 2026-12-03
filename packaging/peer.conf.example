@@ -1,0 +1,11 @@
+role=initiator
+tun_name=krypta0
+local_ip=192.168.56.101
+peer_ip=192.168.56.102
+control_port=51821
+data_port=51820
+session_id=7
+ca=ca.pem
+certificate=peer.pem
+private_key=peer.key
+peer_pin=REPLACE_WITH_REMOTE_CERTIFICATE_SHA256

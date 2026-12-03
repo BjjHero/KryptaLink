@@ -91,6 +91,14 @@ endif()
 
 include(CTest)
 
+if(KRYPTALINK_BUILD_DATA_PLANE)
+    install(TARGETS kryptalink RUNTIME DESTINATION bin)
+    install(PROGRAMS scripts/kryptalink-tun DESTINATION libexec)
+    install(FILES packaging/kryptalink@.service DESTINATION lib/systemd/system)
+    install(FILES packaging/network.env.example packaging/peer.conf.example
+        DESTINATION share/kryptalink/examples)
+endif()
+
 if(BUILD_TESTING)
     if(KRYPTALINK_BUILD_DATA_PLANE)
         add_executable(kryptalink_encrypted_data_tests tests/encrypted_data_tests.cpp)

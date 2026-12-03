@@ -1,0 +1,72 @@
+#!/usr/bin/env python3
+"""Prepare/remove a dedicated persistent TUN; never configure underlay routes."""
+import argparse
+import ipaddress
+import os
+import pwd
+import re
+import subprocess
+import sys
+
+MARKER = "kryptalink-managed-v1"
+
+
+def run(*args):
+    return subprocess.run(args, check=True, text=True, capture_output=True).stdout
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("up", "down"))
+    parser.add_argument("interface")
+    parser.add_argument("address", nargs="?")
+    parser.add_argument("owner", nargs="?")
+    args = parser.parse_args()
+    name = args.interface
+    if not re.fullmatch(r"[a-zA-Z0-9_-]{1,15}", name):
+        parser.error("interface must contain 1-15 letters, digits, underscores or hyphens")
+    if os.geteuid() != 0:
+        parser.error("network setup requires root in the target network namespace")
+    # Do not resolve commands through a caller-controlled PATH.
+    os.environ["PATH"] = "/usr/sbin:/usr/bin:/sbin:/bin"
+    import json
+    links = json.loads(run("ip", "-json", "-details", "link", "show"))
+    existing = next((link for link in links if link["ifname"] == name), None)
+    if args.action == "down":
+        if args.address or args.owner:
+            parser.error("down accepts only the interface")
+        if existing is None:
+            return
+        if (existing.get("ifalias") != MARKER or
+                existing.get("linkinfo", {}).get("info_kind") != "tun"):
+            parser.error("refusing to remove an interface without the KryptaLink marker")
+        run("ip", "tuntap", "del", "dev", name, "mode", "tun")
+        return
+    if not args.address or not args.owner:
+        parser.error("up requires an IPv4 address/prefix and owner")
+    address = ipaddress.IPv4Interface(args.address)
+    if address.ip.is_unspecified or address.ip.is_multicast or address.ip.is_loopback:
+        parser.error("use a unicast tunnel address")
+    owner = pwd.getpwnam(args.owner).pw_uid
+    if existing is not None:
+        parser.error("interface already exists; stop and tear down the previous instance first")
+    run("ip", "tuntap", "add", "dev", name, "mode", "tun", "user", str(owner))
+    try:
+        run("ip", "link", "set", "dev", name, "alias", MARKER)
+        with open(f"/proc/sys/net/ipv6/conf/{name}/disable_ipv6", "w") as setting:
+            setting.write("1\n")
+        run("ip", "address", "add", str(address), "dev", name)
+        run("ip", "link", "set", "dev", name, "mtu", "1384", "up")
+    except BaseException:
+        run("ip", "tuntap", "del", "dev", name, "mode", "tun")
+        raise
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, KeyError, subprocess.CalledProcessError) as error:
+        print(f"kryptalink-tun: {error}", file=sys.stderr)
+        if isinstance(error, subprocess.CalledProcessError) and error.stderr:
+            print(error.stderr.strip(), file=sys.stderr)
+        sys.exit(1)

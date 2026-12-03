@@ -1,2 +1,4 @@
 # Keep Linux-executed shell scripts usable in Windows checkouts and archives.
 *.sh text eol=lf
+scripts/kryptalink-tun text eol=lf
+*.service text eol=lf
