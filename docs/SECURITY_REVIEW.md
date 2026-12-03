@@ -25,10 +25,11 @@ evaluations supersede its dependency counts.
 - Both configuration parsers trim values after splitting at `=`.
 - The monotonic handshake deadline remains a bound when the relative DTLS
   retransmission timer changes. The shorter wait is selected.
-- The hub schedules another handshake after local key retirement. Coordinated
-  rekey while the counterpart remains active is an unresolved availability
-  issue. The standalone tunnel fails closed at exhaustion and requires both
-  endpoints to restart. See the operator runbook for packet-limit behavior.
+- Updated hub responders accept fresh handshakes while active. Initiators
+  renew on a configurable timer and after half their sending packet budget.
+  Responder-first exhaustion may pause delivery until scheduled renewal succeeds.
+  Cutover retires old keys immediately and may drop in-flight packets. Both ends
+  must use updated hub mode. Standalone tunnels retain explicit restart behavior.
 - Handshake failures now use per-peer exponential backoff with jitter, capped
   at 60 seconds and reset after successful authentication.
 - Certificate revocation remains an operational policy based on stopping the

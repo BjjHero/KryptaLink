@@ -79,6 +79,28 @@ void testIsolation()
     expect(!router.active(0, now + 10s), "explicit retirement retained keys");
 }
 
+void testActiveReplacement()
+{
+    const auto local = parseIpv4Address("10.77.0.1");
+    const auto a = parseIpv4Address("10.77.0.2");
+    const auto b = parseIpv4Address("10.77.0.3");
+    const auto now = PeerRouter::Clock::now();
+    PeerRouter router(local, {{a, 11}, {b, 12}}, 60s);
+    router.install(0, keys(1, 2), now);
+    router.install(1, keys(3, 4), now);
+    EncryptedData old_peer(11, keys(2, 1)), other_peer(12, keys(4, 3));
+    const auto old_record = old_peer.seal(packet(a, local));
+    expect(router.active(0, now + 1s), "replacement test session expired early");
+    router.install(0, keys(5, 6), now + 1s);
+    EncryptedData renewed_peer(11, keys(6, 5));
+    expect(!router.open(0, old_record, now + 1s), "active replacement accepted old key material");
+    const auto new_record = renewed_peer.seal(packet(a, local));
+    expect(router.open(0, new_record, now + 1s) == packet(a, local), "new active-session keys failed");
+    expect(!router.open(0, new_record, now + 1s), "renewed session accepted replay");
+    expect(router.open(1, other_peer.seal(packet(b, local)), now + 1s) == packet(b, local),
+           "renewing A changed B's keys or replay state");
+}
+
 void testValidation()
 {
     const auto local = parseIpv4Address("10.77.0.1");
@@ -107,6 +129,7 @@ int main()
     try
     {
         testIsolation();
+        testActiveReplacement();
         testValidation();
         std::cout << "Peer routing, spoof rejection, expiry and reconnect tests passed\n";
         return 0;

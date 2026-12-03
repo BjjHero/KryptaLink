@@ -162,7 +162,7 @@ void advance(Peer &peer)
 std::chrono::milliseconds nextWait(SSL *ssl, Clock::time_point deadline)
 {
     const auto remaining = deadline - Clock::now();
-    require(remaining > Clock::duration::zero(), "DTLS operation timed out");
+    if (remaining <= Clock::duration::zero()) throw SessionTimeout("DTLS operation timed out");
     auto wait = std::chrono::ceil<std::chrono::milliseconds>(remaining);
     timeval timer{};
     if (DTLSv1_get_timeout(ssl, &timer) == 1)
@@ -251,7 +251,7 @@ void exchangeProof(SSL *ssl, int fd, SessionKey &proof, bool write, Clock::time_
 {
     while (true)
     {
-        require(Clock::now() < deadline, "DTLS confirmation timed out");
+        if (Clock::now() >= deadline) throw SessionTimeout("DTLS confirmation timed out");
         require(!cancel || !cancel(), "DTLS session cancelled");
         ERR_clear_error();
         std::size_t transferred{};
@@ -338,7 +338,7 @@ SessionKeys establishSession(SessionSocket local, const sockaddr_in &remote,
     while (!peer.finished)
     {
         waitForPeer(peer.ssl.get(), local.socket.get(), peer.events, deadline, cancel);
-        require(Clock::now() < deadline, "DTLS handshake timed out");
+        if (Clock::now() >= deadline) throw SessionTimeout("DTLS handshake timed out");
         advance(peer);
     }
     verifyPeer(peer);

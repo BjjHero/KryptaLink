@@ -19,6 +19,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("binary", type=Path)
     parser.add_argument("report_directory", type=Path)
+    parser.add_argument("--periodic-rekey", action="store_true")
+    parser.add_argument("--rekey-test-interval", type=int, default=2)
     args = parser.parse_args()
     mapping = Path("/proc/self/uid_map").read_text().split()
     if os.geteuid() != 0 or len(mapping) != 3 or mapping[2] != "1":
@@ -107,6 +109,10 @@ def main():
                 control, data, session = ((51821, 51820, 11) if index == 1 else (51823, 51822, 12))
                 text += f"peer=initiator,192.0.2.1,{control},{data},{session},10.77.0.1,{pins['hub']}\n"
             (base / (name + ".conf")).write_text(text)
+            if args.periodic_rekey:
+                config_path = base / (name + ".conf")
+                config_path.write_text(text.replace("idle_timeout_seconds=3", "idle_timeout_seconds=60")
+                    + f"rekey_interval_seconds={args.rekey_test_interval}\n")
             run(str(binary), "check-hub-config", str(base / (name + ".conf")))
         hub = launch(0)
         until(lambda: ":51823" in net(0, "ss", "-H", "-uan"), "both responder sockets")
@@ -119,6 +125,25 @@ def main():
             fields = dict(line.split(":", 1) for line in Path(f"/proc/{process.pid}/status").read_text().splitlines() if ":" in line)
             assert all(int(fields[key].strip(), 16) == 0 for key in ("CapEff", "CapPrm", "CapBnd", "CapAmb"))
             assert fields["NoNewPrivs"].strip() == "1"
+        if args.periodic_rekey:
+            traffic = subprocess.Popen(["nsenter", f"--net=/proc/{holders[2].pid}/ns/net", "--",
+                "ping", "-n", "-i", "0.1", "-c", str(max(80, args.rekey_test_interval * 25)), "-W", "2", "10.77.0.1"],
+                stdout=subprocess.PIPE, text=True)
+            processes.append(traffic)
+            output = traffic.communicate(timeout=max(20, args.rekey_test_interval * 3 + 10))[0]
+            (report / "periodic-traffic.txt").write_text(output)
+            assert traffic.returncode == 0, output
+            until(lambda: all(sum(e["event"] == "peer_authenticated" for e in events(name)) >= 3
+                              for name in ("a", "b")), "multiple active-session renewals")
+            assert not any(e["event"] == "peer_expired" for name in ("hub", "a", "b") for e in events(name))
+            for index in (1, 2): ping(index, "10.77.0.1")
+            for process in (first, second, hub): stop(process)
+            for index, name in enumerate(("hub", "a", "b")):
+                net(index, "python3", str(source / "scripts/kryptalink-tun"), "down", name + "0")
+                assert not net(index, "ss", "-H", "-uan").strip()
+            (report / "result.txt").write_text("PASS: repeated rekey with active counterparts and no idle expiry; traffic resumes; cleanup\n")
+            print("PASS: repeated active-session rekey without idle expiry", flush=True)
+            return
         # Launch both clients' ping streams concurrently to exercise shared TUN dispatch.
         pings = [subprocess.Popen(["nsenter", f"--net=/proc/{holders[i].pid}/ns/net", "--", "ping", "-n",
             "-c", "3", "-i", "0.1", "-W", "2", "10.77.0.1"], stdout=subprocess.PIPE, text=True) for i in (1, 2)]

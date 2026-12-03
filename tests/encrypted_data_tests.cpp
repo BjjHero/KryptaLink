@@ -113,7 +113,11 @@ int main(int argc, char **argv)
             const std::vector<std::uint8_t> packet{0x45};
             std::vector<std::uint8_t> last;
             for (std::uint64_t count = 0; count < kDataPacketLimit; ++count)
+            {
                 last = sender.seal(packet);
+                if (count + 1 == kDataPacketLimit / 2)
+                    expect(sender.rekeyRecommended(), "sender did not request proactive renewal");
+            }
             expect(parseFrame(last).sequence == kDataPacketLimit, "last permitted sequence is wrong");
             for (unsigned attempt = 0; attempt < 2; ++attempt)
             {

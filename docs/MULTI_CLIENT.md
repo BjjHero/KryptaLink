@@ -61,10 +61,23 @@ peer=initiator,192.168.56.101,51821,51820,11,10.77.0.1,HUB_PIN
 
 Use the same idle timeout at both ends (1-86400 seconds). An idle session is
 re-authenticated automatically; failed handshakes use per-peer exponential backoff starting at one second, doubling to a 60-second cap, with up to one second of jitter inside that cap. Successful authentication resets the backoff.
-If an active peer restarts unexpectedly, its counterpart may need to reach
-its idle deadline before accepting the new session. This is a bounded
-reconnect policy, not seamless session resumption. Stop requests cancel pending
-handshakes in approximately 100 ms plus scheduling/cryptographic work.
+
+Initiators renew keys every 300 seconds even during continuous traffic. Set
+optional `rekey_interval_seconds` to 1-86400 seconds to change this interval.
+Existing seven-setting configurations use the default. Initiators also request
+renewal after half of their sending packet budget. Responders keep a bounded
+handshake worker listening while the existing data session remains active.
+A successful handshake replaces the keys and replay state together. A failed
+renewal leaves the current session active until idle expiry or packet exhaustion.
+A quiet active-responder listener timeout restarts the listener immediately.
+
+If a responder exhausts its sending budget first, forwarding in that direction
+pauses until the initiator's next scheduled successful renewal. Choose the
+interval for the expected traffic rate. Both endpoints must run the updated
+secure-hub mode, including one-peer clients. The standalone secure-tunnel mode
+retains explicit operator restart behavior. In-flight packets can be dropped
+during key cutover because old keys are retired immediately. Stop requests
+cancel pending handshakes at approximately 100-ms poll intervals.
 
 ## Foreground or systemd operation
 

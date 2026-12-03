@@ -348,8 +348,11 @@ Each sending key is limited to 2^24 encrypted records. A standalone
 automatically restart. Stop and restart both peers to establish fresh keys,
 or use a one-peer `secure-hub` configuration for managed retry behavior.
 The hub retires an exhausted local session and schedules authentication again.
-Its counterpart may remain active until idle expiry. Coordinated, uninterrupted
-rekey during continuous bidirectional traffic requires further protocol work.
+Updated hub responders accept renewal handshakes while active. Initiators
+renew every 300 seconds by default and after half their sending packet budget.
+Responder-first exhaustion can pause delivery until the next successful
+scheduled renewal. Both endpoints must use updated hub mode. Key cutover can
+drop in-flight packets. See MULTI_CLIENT.md for the configurable interval.
 
 ## Drop categories and counters
 

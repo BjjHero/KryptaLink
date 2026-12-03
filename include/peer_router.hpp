@@ -32,6 +32,7 @@ public:
                std::chrono::seconds idle_timeout);
     void install(std::size_t peer, SessionKeys keys, Clock::time_point now);
     void retire(std::size_t peer);
+    [[nodiscard]] bool rekeyRecommended(std::size_t peer) const;
     [[nodiscard]] bool active(std::size_t peer, Clock::time_point now);
     [[nodiscard]] std::optional<RoutedDatagram> seal(
         std::span<const std::uint8_t> packet, Clock::time_point now);

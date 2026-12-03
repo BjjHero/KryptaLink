@@ -67,6 +67,12 @@ void PeerRouter::retire(std::size_t peer)
     m_peers.at(peer).protection.reset();
 }
 
+bool PeerRouter::rekeyRecommended(std::size_t peer) const
+{
+    const auto &entry = m_peers.at(peer);
+    return entry.protection && entry.protection->rekeyRecommended();
+}
+
 bool PeerRouter::active(std::size_t peer, Clock::time_point now)
 {
     auto &entry = m_peers.at(peer);
