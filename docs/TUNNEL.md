@@ -143,8 +143,9 @@ An unsuccessful handshake prevents TUN creation. Restart both peers to
 conduct a fresh handshake and rotate keys.
 
 The protected path is covered by an unprivileged packet-device fixture and
-real loopback UDP. The outstanding M6 gate is a privileged two-peer run with
-real TUN devices, bidirectional IPv4 traffic, and cleanup checks.
+real loopback UDP. The M6 namespace acceptance test uses two real TUN devices
+and verifies bidirectional IPv4 delivery, rejected records, and cleanup.
+See the [M6 development log](DEVELOPMENT_LOG.md#m6---encrypted-data-plane).
 
 ## Drop categories and counters
 

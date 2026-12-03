@@ -91,8 +91,8 @@ modified, replayed, or incomplete handshakes fail closed in automated tests.
 
 ## M6 - Encrypted data plane
 
-**Status:** In progress. The authenticated tunnel and encrypted forwarding
-are integrated. Privileged encrypted-tunnel acceptance is pending.
+**Status:** Complete. The real-TUN namespace acceptance test passed.
+Encrypted operation across separate VMs remains unverified.
 
 - Protect every data packet with an AEAD construction such as
   ChaCha20-Poly1305 or AES-256-GCM.
@@ -104,6 +104,8 @@ are integrated. Privileged encrypted-tunnel acceptance is pending.
 modified or replayed packets without delivering them to TUN.
 
 ## M7 - Configuration and operations
+
+**Status:** Next
 
 - Add configuration for interfaces, addresses, peers, keys, endpoints, and MTU.
 - Add structured logging, signal handling, and clean shutdown.

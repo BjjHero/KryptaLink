@@ -634,11 +634,37 @@ packet device, and real loopback UDP. It verifies that outbound packets
 appear as authenticated encrypted records and that exactly one valid inbound
 record reaches the packet device while cleartext, a tampered tag, and a
 replayed record are dropped. The test also checks the encrypted MTU limit.
-The privileged two-peer encrypted TUN run remains the M6 acceptance gate.
+The M6 acceptance gate uses real TUN devices in isolated network namespaces.
 
 All five CTest groups passed in WSL with GCC and Clang with secure mode
 enabled. The default build without OpenSSL also passed all four baseline
 test groups. The interface helper passed Bash syntax validation.
+
+### M6 namespace acceptance
+
+On 2026-12-03, two copies of the secure tunnel from `53653ad` authenticated
+and exchanged encrypted traffic through real TUN devices in isolated WSL
+network namespaces. Both sides received replies to three ordinary pings and
+one 1384-byte IPv4 packet sent with fragmentation disabled. Packet loss was
+zero in both directions.
+
+The isolated UDP relay forwarded each original protected record, one copy
+with an altered authentication tag, and one duplicate. Each peer sent 8
+records, received 24, delivered the 8 originals to TUN, and rejected the
+other 16. After shutdown, both TUN interfaces and the peers' control and
+data sockets were gone. The five WSL CTest groups also passed.
+
+Reproduce from the repository root on Linux with user and network namespaces,
+`/dev/net/tun`, iproute2, ping, OpenSSL, and Python 3 available. Build the
+`kryptalink` binary with `KRYPTALINK_BUILD_DATA_PLANE=ON` first.
+
+```bash
+bash scripts/test_secure_tun_namespaces.sh ./cmake-build-m6/kryptalink
+```
+
+The namespace result satisfies the roadmap gate for M6. The separate
+VirtualBox run remains unverified because VM A requires interactive sudo
+and VM B timed out over SSH during the readiness check.
 
 ## Documentation standard for future milestones
 

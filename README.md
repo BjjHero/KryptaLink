@@ -3,11 +3,12 @@
 KryptaLink is a C++20 project building a point-to-point IPv4 VPN over Linux
 TUN and UDP. Its first release targets two statically configured Linux peers.
 
-**Project status.** M0 through M5 are complete. M6 is in progress. The
+**Project status.** M0 through M6 are complete. M7 is next. The
 `secure-tunnel` command authenticates the peer with mutual DTLS and uses the
 resulting directional keys for AES-256-GCM packet protection. The forwarding
-path has automated loopback coverage. Privileged encrypted TUN validation on
-two Linux peers is the remaining M6 acceptance step.
+path passed automated loopback tests and a real-TUN test between two isolated
+Linux network namespaces in WSL. Encrypted operation across separate VMs
+remains unverified.
 
 ## Milestones
 
@@ -19,8 +20,8 @@ two Linux peers is the remaining M6 acceptance step.
 | M3 · UDP transport | Complete | Connected UDP exchange and graceful shutdown |
 | M4 · Cleartext tunnel | Complete | Bidirectional IPv4 forwarding verified on two Ubuntu VMs |
 | M5 · Authenticated sessions | Complete | Peer certificate authentication and directional key agreement demonstrated between VMs |
-| M6 · Encrypted data plane | In progress | AES-256-GCM records and replay checks integrated. Privileged encrypted TUN validation remains. |
-| M7 · Configuration and operations | Planned | Operator configuration and least-privilege setup |
+| M6 · Encrypted data plane | Complete | Bidirectional encrypted IPv4 through real TUN devices, with tamper and replay rejection |
+| M7 · Configuration and operations | Next | Operator configuration and least-privilege setup |
 | M8 · Multi-client server | Planned | Concurrent peers with isolated sessions |
 | M9 · v1.0 release hardening | Planned | Fuzzing, performance checks, packaging, and security review |
 
