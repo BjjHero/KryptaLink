@@ -1,4 +1,5 @@
 #include "secure_hub.hpp"
+#include "handshake_backoff.hpp"
 #include "peer_router.hpp"
 #include "tun.hpp"
 #include "udp_transport.hpp"
@@ -14,6 +15,7 @@
 #include <future>
 #include <iostream>
 #include <map>
+#include <random>
 #include <set>
 #include <stdexcept>
 #include <system_error>
@@ -218,9 +220,12 @@ void runSecureHub(const std::string &path, const std::function<bool()> &stop)
         std::unique_ptr<UdpTransport> transport;
         std::future<SessionKeys> handshake;
         Clock::time_point retry_at{};
+        HandshakeBackoff backoff;
         bool was_active{false};
     };
     std::vector<Worker> workers(config.peers.size());
+    std::mt19937 retry_random(std::random_device{}());
+    std::uniform_int_distribution<unsigned> retry_jitter(0, 1000);
     std::vector<pollfd> descriptors{{tun.fd(), POLLIN, 0}};
     for (std::size_t index = 0; index < workers.size(); ++index)
     {
@@ -244,11 +249,12 @@ void runSecureHub(const std::string &path, const std::function<bool()> &stop)
                 try
                 {
                     router.install(index, worker.handshake.get(), now);
+                    worker.backoff.succeeded();
                     event("peer_authenticated", index);
                 }
                 catch (const std::exception &error)
                 {
-                    worker.retry_at = now + 1s;
+                    worker.retry_at = now + worker.backoff.failed(retry_jitter(retry_random));
                     event("peer_handshake_failed", index, error.what());
                 }
             }

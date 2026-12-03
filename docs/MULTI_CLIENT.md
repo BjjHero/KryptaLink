@@ -60,7 +60,7 @@ peer=initiator,192.168.56.101,51821,51820,11,10.77.0.1,HUB_PIN
 ```
 
 Use the same idle timeout at both ends (1-86400 seconds). An idle session is
-re-authenticated automatically; failed handshakes retry after one second.
+re-authenticated automatically; failed handshakes use per-peer exponential backoff starting at one second, doubling to a 60-second cap, with up to one second of jitter inside that cap. Successful authentication resets the backoff.
 If an active peer restarts unexpectedly, its counterpart may need to reach
 its idle deadline before accepting the new session. This is a bounded
 reconnect policy, not seamless session resumption. Stop requests cancel pending

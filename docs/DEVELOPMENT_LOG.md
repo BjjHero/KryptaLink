@@ -876,3 +876,9 @@ Both VMs booted kernel 6.8.0-151-generic and passed six CTest groups each. Their
 ### M9 post-cleanup scans
 
 On 2026-12-03, both VM inventories passed the Canonical USN OCI evaluation with 1,730 false definitions and zero applicable patch notices, errors or unknowns after the owner removed old kernel images, modules and headers. WSL also had zero applicable patch notices. The running VM kernels remain 6.8.0-151 and package audits are clean. Summaries are committed under docs/evidence/m9-2026-12-03/post-cleanup. Independent protocol/security review remains pending.
+
+### Security review follow-up
+
+On branch fix/security-review-followup, handshake retry delays now double per peer from one second to a 60-second cap, with jitter and reset on successful authentication. Nine GCC release CTest groups passed. The opt-in encrypted-record exhaustion test exercised all 2^24 allowed packets, rejected two subsequent sends, and verified that fresh keys restart sequence allocation at one. The three-node real-TUN lab passed maximum-MTU traffic, idle expiry, certificate isolation and reconnect. Continuous client B traffic remained lossless during client A's failed authentication and reconnect. Evidence is retained locally under cmake-build-m9-release/review-backoff-lab-2. An earlier lab attempt allowed B to expire while waiting for A, so the harness now maintains B traffic during that isolation check.
+
+The operator runbook now documents compromised peer/CA response, operational certificate lifetime policy and standalone packet-limit shutdown. CRL/OCSP checking and coordinated rekey while a counterpart remains active remain open. The supplied Claude report was inspected and left unchanged. Its replay-slot, HKDF salt, whitespace and automatic-rekey claims were assessed in docs/SECURITY_REVIEW.md. Specialist review and explicit disposition of remaining limitations are still required before closing M9.

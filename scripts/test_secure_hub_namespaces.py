@@ -184,6 +184,11 @@ for sequence in range(5000):
         stop(first)
         # A's failure/reconnect must not prevent B from forwarding packets.
         ping(2, "10.77.0.1")
+        continuous_log = (report / "b-continuous.log").open("w")
+        streams.append(continuous_log)
+        continuous = subprocess.Popen(["nsenter", f"--net=/proc/{holders[2].pid}/ns/net", "--",
+            "ping", "-n", "-i", "0.25", "-W", "2", "10.77.0.1"], stdout=continuous_log, stderr=continuous_log)
+        processes.append(continuous)
         (base / "a-attack.conf").write_text((base / "a.conf").read_text().replace(
             "certificate=a.pem", "certificate=b.pem").replace("private_key=a.key", "private_key=b.key"))
         failed_before = sum(e["event"] == "peer_handshake_failed" and e["peer"] == 0 for e in events("hub"))
@@ -205,6 +210,11 @@ for sequence in range(5000):
         ping(1, "10.77.0.1")
         ping(2, "10.77.0.1")
         print("PASS: client reconnect while the other client continues forwarding", flush=True)
+        continuous.send_signal(signal.SIGINT)
+        continuous.wait(timeout=5)
+        continuous_log.flush()
+        continuous_output = (report / "b-continuous.log").read_text()
+        assert continuous.returncode == 0 and ", 0% packet loss" in continuous_output, continuous_output
         for process in (first, second, hub): stop(process)
         for index, name in enumerate(("hub", "a", "b")):
             net(index, "python3", str(source / "scripts/kryptalink-tun"), "down", name + "0")

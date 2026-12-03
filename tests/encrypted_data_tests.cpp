@@ -101,12 +101,32 @@ void testWindowAndLimits()
 }
 } // namespace
 
-int main()
+int main(int argc, char **argv)
 {
     try
     {
         testProtection();
         testWindowAndLimits();
+        if (argc == 2 && std::string_view(argv[1]) == "--exhaustion")
+        {
+            EncryptedData sender(9, fixtureKeys(7, 8));
+            const std::vector<std::uint8_t> packet{0x45};
+            std::vector<std::uint8_t> last;
+            for (std::uint64_t count = 0; count < kDataPacketLimit; ++count)
+                last = sender.seal(packet);
+            expect(parseFrame(last).sequence == kDataPacketLimit, "last permitted sequence is wrong");
+            for (unsigned attempt = 0; attempt < 2; ++attempt)
+            {
+                bool rejected = false;
+                try { static_cast<void>(sender.seal(packet)); }
+                catch (const std::overflow_error &) { rejected = true; }
+                expect(rejected, "exhausted sender continued or reused a sequence");
+            }
+            EncryptedData replacement(9, fixtureKeys(9, 10));
+            expect(parseFrame(replacement.seal(packet)).sequence == 1,
+                   "fresh keys did not reset sequence allocation");
+            std::cout << "Verified actual 2^24 packet exhaustion boundary\n";
+        }
     }
     catch (const std::exception &error)
     {

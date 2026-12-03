@@ -9,3 +9,34 @@ Review multi-client route authorization, endpoint/session isolation, asynchronou
 Use `docs/PROTOCOL.md`, `docs/MULTI_CLIENT.md`, `docs/TUNNEL.md`, `docs/VM_SECURE_ACCEPTANCE_LOG.md` and `docs/RELEASE_CHECKS.md` as supporting evidence. The two-VM record covers checkpoint `010efba`. Later multi-client behavior was exercised in local isolated Linux namespaces. Fuzzing was bounded, and the distribution OpenSSL library lacked sanitizer instrumentation. The end-to-end throughput sample used a paced workload.
 
 The review outcome is pending. Resolve findings or explicitly document accepted residual risks before making a production security claim.
+
+## Claude report follow-up
+
+The supplied `SECURITY_REVIEW_REPORT.md` describes inspection at `ff26a68` and
+explicitly states that it did not execute builds or tests. Its validation table
+therefore refers to prior project evidence. The subsequent post-cleanup USN
+evaluations supersede its dependency counts.
+
+- The replay-slot claim is contradicted by `EncryptedData::open`, which calls
+  `markAccepted` only after successful tag verification.
+- Zero HKDF salt is explicitly supported by RFC 5869 section 2.2. Replacing it
+  with a fixed nonzero string would change derived keys and interoperability.
+  A protocol change needs a cryptographic justification and versioning plan.
+- Both configuration parsers trim values after splitting at `=`.
+- The monotonic handshake deadline remains a bound when the relative DTLS
+  retransmission timer changes. The shorter wait is selected.
+- The hub schedules another handshake after local key retirement. Coordinated
+  rekey while the counterpart remains active is an unresolved availability
+  issue. The standalone tunnel fails closed at exhaustion and requires both
+  endpoints to restart. See the operator runbook for packet-limit behavior.
+- Handshake failures now use per-peer exponential backoff with jitter, capped
+  at 60 seconds and reset after successful authentication.
+- Certificate revocation remains an operational policy based on stopping the
+  affected sessions and removing/replacing pins. The runbook specifies short
+  certificate lifetimes and compromised-key/CA procedures. CRL/OCSP enforcement
+  remains unimplemented, and certificate lifetime policy is operator-enforced.
+
+The HKDF reference is [RFC 5869 section 2.2](https://www.rfc-editor.org/rfc/rfc5869.html#section-2.2).
+The original reviewer report is retained as supplied. M9 remains open pending
+verification of remediation, resolution or explicit acceptance of rekey and
+revocation-policy limitations, and specialist protocol/cryptographic review.

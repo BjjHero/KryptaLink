@@ -315,6 +315,42 @@ It removes these resources and retains logs in a new report directory:
 sudo python3 scripts/test_secure_tun_systemd.py ./build/kryptalink ./build/systemd-report
 ```
 
+## Compromised credentials and revocation
+
+Operators must provision peer certificates with validity of at most 24 hours
+and maintain a renewal procedure. This lifetime is an operational requirement
+and is not enforced by the executable. The current implementation performs
+chain, expiry and exact pin verification but does not consult CRLs or OCSP.
+Publishing a CRL alone does not disable a peer in this version.
+
+On suspected peer-key compromise, immediately stop the affected tunnel at both
+ends. For a hub, stop the hub while removing that peer entry or replacing its
+pin. Restart only with the updated configuration. Stopping destroys existing
+session keys, which otherwise survive until the session ends. Changing a file
+alone does not change an already running process's authorization state.
+
+Generate a replacement private key on its owning peer, issue a fresh
+certificate, verify its fingerprint through a trusted channel, and replace the
+old pin on every counterpart. Retain the 0600 key permissions and root-owned
+configuration directories. An attacker holding the previous key must no longer
+match any configured pin. Protect configuration backups from accidentally
+restoring revoked access. If the CA signing key is compromised, replace the CA,
+all affected certificates and all associated pins before restarting.
+
+Use a dedicated local service account stored in `/etc/passwd` for the packaged
+deployment. The helper resolves its UID using the system account database.
+Sites using network account lookup must account for lookup delays during setup.
+
+## Session packet limit
+
+Each sending key is limited to 2^24 encrypted records. A standalone
+`secure-tunnel` exits with an error on exhaustion. Its service does not
+automatically restart. Stop and restart both peers to establish fresh keys,
+or use a one-peer `secure-hub` configuration for managed retry behavior.
+The hub retires an exhausted local session and schedules authentication again.
+Its counterpart may remain active until idle expiry. Coordinated, uninterrupted
+rekey during continuous bidirectional traffic requires further protocol work.
+
 ## Drop categories and counters
 
 The runtime distinguishes oversized or invalid local packets from malformed,
