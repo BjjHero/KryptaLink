@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <string_view>
 
 namespace kryptalink
@@ -60,5 +61,6 @@ struct SessionKeys
 [[nodiscard]] SessionKeys establishSession(SessionSocket local,
                                            const sockaddr_in &remote,
                                            const SessionCredentials &credentials,
-                                           const char *ca_file, SessionRole role);
+                                           const char *ca_file, SessionRole role,
+                                           const std::function<bool()> &cancel = {});
 } // namespace kryptalink

@@ -1,0 +1,32 @@
+[Unit]
+Description=KryptaLink encrypted hub %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=kryptalink
+Group=kryptalink
+EnvironmentFile=/etc/kryptalink/%i/network.env
+ExecStartPre=/usr/local/bin/kryptalink check-hub-config /etc/kryptalink/%i/hub.conf
+ExecStartPre=+/usr/local/libexec/kryptalink-tun up %i ${TUN_ADDRESS} kryptalink
+ExecStart=/usr/local/bin/kryptalink secure-hub --config /etc/kryptalink/%i/hub.conf
+ExecStopPost=+/usr/local/libexec/kryptalink-tun down %i
+TimeoutStopSec=20
+KillMode=control-group
+UMask=0077
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictAddressFamilies=AF_INET AF_UNIX
+DevicePolicy=closed
+DeviceAllow=/dev/net/tun rw
+
+[Install]
+WantedBy=multi-user.target

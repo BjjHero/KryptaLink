@@ -1,0 +1,119 @@
+#include "peer_router.hpp"
+
+#include <iostream>
+#include <stdexcept>
+
+namespace
+{
+using namespace kryptalink;
+using namespace std::chrono_literals;
+
+void expect(bool value, const char *message)
+{
+    if (!value) throw std::runtime_error(message);
+}
+
+SessionKeys keys(std::uint8_t send, std::uint8_t receive)
+{
+    SessionKeys result;
+    result.send.bytes.fill(send);
+    result.receive.bytes.fill(receive);
+    return result;
+}
+
+std::vector<std::uint8_t> packet(Ipv4Address source, Ipv4Address destination)
+{
+    std::vector<std::uint8_t> result(24, 0);
+    result[0] = 0x45;
+    result[3] = 24;
+    result[8] = 64;
+    result[9] = 17;
+    for (unsigned index = 0; index < 4; ++index)
+    {
+        result[12 + index] = static_cast<std::uint8_t>(source >> (24 - 8 * index));
+        result[16 + index] = static_cast<std::uint8_t>(destination >> (24 - 8 * index));
+    }
+    return result;
+}
+
+void testIsolation()
+{
+    const auto local = parseIpv4Address("10.77.0.1");
+    const auto a = parseIpv4Address("10.77.0.2");
+    const auto b = parseIpv4Address("10.77.0.3");
+    const auto now = PeerRouter::Clock::now();
+    PeerRouter router(local, {{a, 11}, {b, 12}}, 5s);
+    expect(!router.seal(packet(local, a), now), "inactive peer accepted outbound traffic");
+    router.install(0, keys(1, 2), now);
+    router.install(1, keys(3, 4), now);
+    EncryptedData first(11, keys(2, 1)), second(12, keys(4, 3));
+    const auto to_a = router.seal(packet(local, a), now);
+    const auto to_b = router.seal(packet(local, b), now);
+    expect(to_a && to_a->peer == 0 && first.open(to_a->wire) == packet(local, a), "route A failed");
+    expect(to_b && to_b->peer == 1 && second.open(to_b->wire) == packet(local, b), "route B failed");
+    expect(!first.open(to_b->wire) && !second.open(to_a->wire), "cross-peer outbound delivery");
+    const auto a_first = first.seal(packet(a, local));
+    const auto b_first = second.seal(packet(b, local));
+    expect(!router.open(1, a_first, now), "A's ciphertext accepted on B's endpoint");
+    expect(router.open(0, a_first, now) == packet(a, local), "A inbound failed");
+    expect(router.open(1, b_first, now) == packet(b, local), "B sequence 1 collided with A");
+    expect(!router.open(0, a_first, now) && !router.open(1, b_first, now), "peer replay accepted");
+    expect(!router.open(0, first.seal(packet(b, local)), now), "authenticated A spoofed B's source");
+    expect(!router.open(0, first.seal(packet(a, b)), now), "A injected traffic directly to B");
+    expect(!router.seal(packet(a, b), now), "hub forwarded a spoofed local source");
+    expect(!router.seal(packet(local, parseIpv4Address("10.77.0.99")), now), "unknown route accepted");
+    expect(!router.seal(std::vector<std::uint8_t>{}, now), "empty IPv4 packet accepted");
+    auto tampered = first.seal(packet(a, local));
+    tampered.back() ^= 1;
+    expect(!router.open(0, tampered, now + 4s), "modified record accepted");
+    expect(!router.active(0, now + 5s), "invalid traffic prolonged a session");
+    expect(!router.open(0, first.seal(packet(a, local)), now + 5s), "expired session accepted data");
+    expect(!router.active(1, now + 5s), "inactive B did not expire independently");
+    router.install(0, keys(5, 6), now + 6s);
+    EncryptedData replacement(11, keys(6, 5));
+    expect(!router.open(0, a_first, now + 6s), "reconnected A accepted an old key");
+    expect(router.open(0, replacement.seal(packet(a, local)), now + 6s) == packet(a, local),
+           "fresh A sequence state did not reset");
+    expect(router.active(0, now + 10s) && !router.active(1, now + 10s), "A reconnect activated B");
+    router.retire(0);
+    expect(!router.active(0, now + 10s), "explicit retirement retained keys");
+}
+
+void testValidation()
+{
+    const auto local = parseIpv4Address("10.77.0.1");
+    const auto a = parseIpv4Address("10.77.0.2");
+    for (const auto &routes : std::vector<std::vector<PeerRoute>>{
+        {}, {{local, 1}}, {{a, 0}}, {{a, 1}, {a, 2}}, {{a, 1}, {a + 1, 1}},
+        std::vector<PeerRoute>(33, {a, 1})})
+    {
+        bool rejected = false;
+        try { PeerRouter router(local, routes, 5s); }
+        catch (const std::invalid_argument &) { rejected = true; }
+        expect(rejected, "invalid route table accepted");
+    }
+    for (const auto *text : {"0.0.0.0", "127.0.0.1", "224.0.0.1", "255.255.255.255", "host.test"})
+    {
+        bool rejected = false;
+        try { static_cast<void>(parseIpv4Address(text)); }
+        catch (const std::invalid_argument &) { rejected = true; }
+        expect(rejected, "invalid tunnel address accepted");
+    }
+}
+} // namespace
+
+int main()
+{
+    try
+    {
+        testIsolation();
+        testValidation();
+        std::cout << "Peer routing, spoof rejection, expiry and reconnect tests passed\n";
+        return 0;
+    }
+    catch (const std::exception &error)
+    {
+        std::cerr << error.what() << '\n';
+        return 1;
+    }
+}

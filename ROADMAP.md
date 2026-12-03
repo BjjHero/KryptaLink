@@ -91,8 +91,8 @@ modified, replayed, or incomplete handshakes fail closed in automated tests.
 
 ## M6 - Encrypted data plane
 
-**Status:** Complete. The real-TUN namespace acceptance test passed.
-Encrypted operation across separate VMs remains unverified.
+**Status:** Complete. Real-TUN namespace acceptance and the encrypted
+two-VM deployment at `010efba` passed. See `docs/VM_SECURE_ACCEPTANCE_LOG.md`.
 
 - Protect every data packet with an AEAD construction such as
   ChaCha20-Poly1305 or AES-256-GCM.
@@ -108,8 +108,8 @@ modified or replayed packets without delivering them to TUN.
 **Status:** Complete. Peer configuration, validation, JSON diagnostics, and
 packaged setup and teardown are available. The installed helper and
 capability-free encrypted forwarding passed the isolated Linux namespace lab.
-The systemd template passed static verification against staged executables;
-service-manager lifecycle and encrypted two-VM deployment remain unverified.
+The real systemd lifecycle passed in WSL, and the encrypted two-VM deployment
+passed with non-root, capability-free forwarding and verified cleanup.
 
 - Add configuration for interfaces, addresses, peers, keys, endpoints, and MTU.
 - Add structured logging, signal handling, and clean shutdown.
@@ -120,6 +120,12 @@ service-manager lifecycle and encrypted two-VM deployment remain unverified.
 documented commands without changing source code.
 
 ## M8 - Multi-client server
+
+**Status:** Complete for a static IPv4 hub with up to 32 configured clients.
+Independent sessions, exact host routes, source authorization, idle expiry,
+retry and reconnect passed eight CTest groups and a three-node real-TUN
+namespace lab. Direct client-to-client forwarding is denied. A multi-VM hub
+deployment and the hub systemd template's live lifecycle remain unverified.
 
 - Maintain an isolated session and replay state for each authorized peer.
 - Route tunnel traffic to the correct peer.

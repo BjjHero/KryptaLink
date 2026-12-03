@@ -3,3 +3,4 @@
 scripts/kryptalink-tun text eol=lf
 *.service text eol=lf
 *.py text eol=lf
+docs/evidence/** whitespace=-blank-at-eol

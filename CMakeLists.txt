@@ -73,12 +73,15 @@ if(KRYPTALINK_BUILD_SESSIONS OR KRYPTALINK_BUILD_SESSION_PROBE OR KRYPTALINK_BUI
 endif()
 
 if(KRYPTALINK_BUILD_DATA_PLANE)
-    add_library(kryptalink_data_plane src/encrypted_data.cpp)
+    add_library(kryptalink_data_plane src/encrypted_data.cpp src/peer_router.cpp)
     target_link_libraries(kryptalink_data_plane
         PUBLIC kryptalink_core kryptalink_sessions
         PRIVATE OpenSSL::Crypto)
     kryptalink_enable_warnings(kryptalink_data_plane)
     target_link_libraries(kryptalink PRIVATE kryptalink_data_plane)
+    find_package(Threads REQUIRED)
+    target_sources(kryptalink PRIVATE src/secure_hub.cpp)
+    target_link_libraries(kryptalink PRIVATE Threads::Threads)
     target_compile_definitions(kryptalink PRIVATE KRYPTALINK_ENABLE_DATA_PLANE)
 endif()
 
@@ -94,13 +97,22 @@ include(CTest)
 if(KRYPTALINK_BUILD_DATA_PLANE)
     install(TARGETS kryptalink RUNTIME DESTINATION bin)
     install(PROGRAMS scripts/kryptalink-tun DESTINATION libexec)
-    install(FILES packaging/kryptalink@.service DESTINATION lib/systemd/system)
+    install(FILES packaging/kryptalink@.service packaging/kryptalink-hub@.service
+        DESTINATION lib/systemd/system)
     install(FILES packaging/network.env.example packaging/peer.conf.example
+        packaging/hub.conf.example packaging/hub-client.conf.example
         DESTINATION share/kryptalink/examples)
 endif()
 
 if(BUILD_TESTING)
     if(KRYPTALINK_BUILD_DATA_PLANE)
+        add_executable(kryptalink_peer_router_tests tests/peer_router_tests.cpp)
+        target_link_libraries(kryptalink_peer_router_tests PRIVATE kryptalink_data_plane)
+        kryptalink_enable_warnings(kryptalink_peer_router_tests)
+        add_test(NAME peer_router COMMAND kryptalink_peer_router_tests)
+        add_test(NAME hub_config COMMAND "${CMAKE_COMMAND}"
+            "-DKRYPTALINK=$<TARGET_FILE:kryptalink>"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/hub_config_tests.cmake")
         add_executable(kryptalink_encrypted_data_tests tests/encrypted_data_tests.cpp)
         target_link_libraries(kryptalink_encrypted_data_tests PRIVATE kryptalink_data_plane)
         kryptalink_enable_warnings(kryptalink_encrypted_data_tests)

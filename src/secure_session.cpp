@@ -174,10 +174,13 @@ std::chrono::milliseconds nextWait(SSL *ssl, Clock::time_point deadline)
     return wait;
 }
 
-void waitForPeer(SSL *ssl, int fd, short events, Clock::time_point deadline)
+void waitForPeer(SSL *ssl, int fd, short events, Clock::time_point deadline,
+                 const std::function<bool()> &cancel)
 {
+    require(!cancel || !cancel(), "DTLS session cancelled");
     pollfd socket{fd, events, 0};
-    const int ready = ::poll(&socket, 1, static_cast<int>(nextWait(ssl, deadline).count()));
+    const auto wait = cancel ? std::min(nextWait(ssl, deadline), 100ms) : nextWait(ssl, deadline);
+    const int ready = ::poll(&socket, 1, static_cast<int>(wait.count()));
     if (ready < 0 && errno == EINTR)
     {
         return;
@@ -243,11 +246,13 @@ bool equal(const SessionKey &left, const SessionKey &right)
     return CRYPTO_memcmp(left.bytes.data(), right.bytes.data(), left.bytes.size()) == 0;
 }
 
-void exchangeProof(SSL *ssl, int fd, SessionKey &proof, bool write, Clock::time_point deadline)
+void exchangeProof(SSL *ssl, int fd, SessionKey &proof, bool write, Clock::time_point deadline,
+                    const std::function<bool()> &cancel)
 {
     while (true)
     {
         require(Clock::now() < deadline, "DTLS confirmation timed out");
+        require(!cancel || !cancel(), "DTLS session cancelled");
         ERR_clear_error();
         std::size_t transferred{};
         const int result = write
@@ -261,7 +266,7 @@ void exchangeProof(SSL *ssl, int fd, SessionKey &proof, bool write, Clock::time_
         const int error = SSL_get_error(ssl, result);
         require(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE,
                 "DTLS confirmation failed");
-        waitForPeer(ssl, fd, error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT, deadline);
+        waitForPeer(ssl, fd, error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT, deadline, cancel);
     }
 }
 
@@ -318,7 +323,8 @@ SessionSocket bindSessionSocket(sockaddr_in address)
 
 SessionKeys establishSession(SessionSocket local, const sockaddr_in &remote,
                              const SessionCredentials &credentials,
-                             const char *ca_file, SessionRole role)
+                             const char *ca_file, SessionRole role,
+                             const std::function<bool()> &cancel)
 {
     if (remote.sin_family != AF_INET || remote.sin_port == 0 || !local.socket)
     {
@@ -331,7 +337,7 @@ SessionKeys establishSession(SessionSocket local, const sockaddr_in &remote,
     advance(peer);
     while (!peer.finished)
     {
-        waitForPeer(peer.ssl.get(), local.socket.get(), peer.events, deadline);
+        waitForPeer(peer.ssl.get(), local.socket.get(), peer.events, deadline, cancel);
         require(Clock::now() < deadline, "DTLS handshake timed out");
         advance(peer);
     }
@@ -353,13 +359,13 @@ SessionKeys establishSession(SessionSocket local, const sockaddr_in &remote,
     const auto proof_deadline = Clock::now() + 5s;
     if (!responder)
     {
-        exchangeProof(peer.ssl.get(), local.socket.get(), outbound, true, proof_deadline);
+        exchangeProof(peer.ssl.get(), local.socket.get(), outbound, true, proof_deadline, cancel);
     }
-    exchangeProof(peer.ssl.get(), local.socket.get(), received, false, proof_deadline);
+    exchangeProof(peer.ssl.get(), local.socket.get(), received, false, proof_deadline, cancel);
     require(equal(received, expected), "remote directional key confirmation mismatch");
     if (responder)
     {
-        exchangeProof(peer.ssl.get(), local.socket.get(), outbound, true, proof_deadline);
+        exchangeProof(peer.ssl.get(), local.socket.get(), outbound, true, proof_deadline, cancel);
     }
     if (responder)
     {

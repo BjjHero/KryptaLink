@@ -27,3 +27,4 @@ kryptalink_*_tests
 .vscode/
 .DS_Store
 Thumbs.db
+__pycache__/

@@ -5,12 +5,14 @@
 
 #ifdef KRYPTALINK_ENABLE_DATA_PLANE
 #include "encrypted_data.hpp"
+#include "secure_hub.hpp"
 #include <array>
 #include <filesystem>
 #include <fstream>
 #endif
 
 #include <charconv>
+#include <atomic>
 #include <chrono>
 #include <csignal>
 #include <cstddef>
@@ -31,11 +33,12 @@ constexpr std::uint16_t kServerPort = 51820;
 constexpr std::uint16_t kClientPort = 51821;
 constexpr std::uint64_t kDemoSessionId = 1;
 
-volatile std::sig_atomic_t g_stop_requested = 0;
+std::atomic_bool g_stop_requested{false};
+static_assert(std::atomic_bool::is_always_lock_free);
 
 void handleSignal(int) noexcept
 {
-    g_stop_requested = 1;
+    g_stop_requested.store(true, std::memory_order_relaxed);
 }
 
 void printUsage(const char *program)
@@ -53,6 +56,8 @@ void printUsage(const char *program)
                  " <peer-pin>\n";
     std::cout << "  " << program << " secure-tunnel --config <file> [--json]\n"
               << "  " << program << " check-config <file>\n";
+    std::cout << "  " << program << " secure-hub --config <file>\n"
+              << "  " << program << " check-hub-config <file>\n";
 #endif
 }
 
@@ -75,7 +80,7 @@ template <typename Unsigned>
 
 void installSignalHandlers()
 {
-    g_stop_requested = 0;
+    g_stop_requested.store(false, std::memory_order_relaxed);
     std::signal(SIGINT, handleSignal);
     std::signal(SIGTERM, handleSignal);
 }
@@ -389,7 +394,8 @@ void runSecureTunnel(const SecureOptions &options, bool json = false)
     installSignalHandlers();
     EncryptedData protection(options.session_id,
                              establishSession(std::move(control), remote, credentials,
-                                              options.ca.c_str(), options.role));
+                                              options.ca.c_str(), options.role,
+                                              [] { return g_stop_requested.load(std::memory_order_relaxed); }));
     if (g_stop_requested != 0)
     {
         return;
@@ -469,6 +475,18 @@ int main(int argc, char *argv[])
         }
 
 #ifdef KRYPTALINK_ENABLE_DATA_PLANE
+        if (mode == "check-hub-config" && argc == 3)
+        {
+            kryptalink::checkHubConfig(argv[2]);
+            std::cout << "Secure hub configuration is valid.\n";
+            return EXIT_SUCCESS;
+        }
+        if (mode == "secure-hub" && argc == 4 && std::string_view(argv[2]) == "--config")
+        {
+            installSignalHandlers();
+            kryptalink::runSecureHub(argv[3], [] { return g_stop_requested != 0; });
+            return EXIT_SUCCESS;
+        }
         if (mode == "check-config" && argc == 3)
         {
             static_cast<void>(parseSecureOptions(readSecureFields(argv[2])));

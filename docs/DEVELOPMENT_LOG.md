@@ -810,6 +810,45 @@ deployment is now verified for this checkpoint.
 
 ## Documentation standard for future milestones
 
+## M8 - Static multi-client hub
+
+Branch: `milestone/m8-multiclient-server`, based on M7 plus the VM acceptance
+record at `3ce5d75`. The new `secure-hub` command owns one TUN, a bounded set of
+per-peer connected UDP transports, and independent DTLS handshake workers.
+Static port pairs retain the existing authenticated protocol while allowing
+concurrent clients without sharing keys, nonce counters or replay windows.
+The data-plane owner installs completed key pairs atomically; workers do not
+touch live routing or replay state. Signal state is a lock-free atomic and
+pending handshakes support cancellation at bounded poll intervals.
+
+`PeerRouter` selects an exact outbound destination and checks the local source.
+Inbound records must authenticate for their endpoint and match that client's
+authorized source and the hub destination. Client-to-client and arbitrary
+subnet forwarding are denied. Each peer expires independently on inactivity,
+destroys its keys, and retries authentication with fresh key material. There
+is no buffering during reconnect. The [hub runbook](MULTI_CLIENT.md) documents
+configuration, credentials, addressing, service commands, limits and events.
+
+On 2026-12-03 the strict GCC 15.2/OpenSSL 3.5.5 build passed all eight CTest
+groups. New router tests covered cross-peer ciphertext/replay isolation,
+source spoofing, destinations, invalid tables, expiry and old-key rejection.
+Config tests rejected duplicate fields, routes, pins, ports, session IDs and
+invalid bounds. A three-node unprivileged namespace lab passed concurrent
+clients, bidirectional ordinary and maximum-MTU traffic with zero steady-state
+loss, idle expiry, fresh sessions, rejection of B's certificate on A's endpoint,
+and A reconnecting while B continued forwarding. All runtime capability sets
+were empty; TUNs and sockets were removed. Logs are retained locally under
+`cmake-build-m7/hub-lab-4`. The first lab exposed a harness readiness race after
+key agreement: traffic began before both data planes activated. The harness
+now waits for both endpoints' activation events; reconnect gaps remain an
+explicit packet-loss limitation, not a reliability guarantee.
+
+The original packaged two-peer encrypted regression also passed, including
+16 modified/replayed records rejected per peer. M8 is complete for the static
+hub scope. Multi-VM hub operation, dynamic/shared-port clients, transparent
+roaming, direct client-to-client forwarding, and the new hub unit's actual
+systemd lifecycle have not been verified or added by this checkpoint.
+
 Every completed milestone must update this journal with:
 
 1. The problem being solved.
