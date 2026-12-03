@@ -105,9 +105,11 @@ modified or replayed packets without delivering them to TUN.
 
 ## M7 - Configuration and operations
 
-**Status:** In progress. Peer config, validation, JSON diagnostics, and a
-setup and teardown runbook are available. Packaged least-privilege operation
-remains pending.
+**Status:** Complete. Peer configuration, validation, JSON diagnostics, and
+packaged setup and teardown are available. The installed helper and
+capability-free encrypted forwarding passed the isolated Linux namespace lab.
+The systemd template passed static verification against staged executables;
+service-manager lifecycle and encrypted two-VM deployment remain unverified.
 
 - Add configuration for interfaces, addresses, peers, keys, endpoints, and MTU.
 - Add structured logging, signal handling, and clean shutdown.

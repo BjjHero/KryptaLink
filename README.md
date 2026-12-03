@@ -4,8 +4,8 @@ KryptaLink is a low-level VPN and secure networking project built from
 scratch in modern C++. It connects two statically configured Linux peers
 through TUN interfaces and carries IPv4 packets over UDP.
 
-**Current status:** M0–M6 are complete. M7 (configuration and operations) is
-in progress. The secure tunnel authenticates peers with mutual DTLS 1.2,
+**Current status:** M0–M7 are complete. The secure tunnel authenticates peers
+with mutual DTLS 1.2,
 encrypts packets with AES-256-GCM, and rejects replays. It passed bidirectional
 traffic and rejection tests through real TUN devices in isolated WSL network
 namespaces. A separate two-VM encrypted run remains unverified.
@@ -61,6 +61,7 @@ The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
 - Ephemeral X25519, HKDF-SHA256, and separate directional keys
 - AES-256-GCM packet protection and a 64-packet replay window
 - Peer configuration files, a `check-config` command, and optional JSON logs
+- Packaged TUN setup and teardown, with capability-free service operation
 - Automated CTest coverage and a real-TUN namespace test
 
 ---
@@ -74,7 +75,7 @@ The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
 - [x] M4 · Cleartext IPv4 tunnel, verified across two Ubuntu VMs
 - [x] M5 · Authenticated sessions and directional key derivation
 - [x] M6 · Encrypted data plane and replay protection, verified in Linux namespaces
-- [ ] M7 · Configuration and operations (in progress). Config files and logs are available. Packaged least-privilege deployment remains.
+- [x] M7 · Configuration and operations, with packaged least-privilege setup verified in Linux namespaces
 - [ ] M8 · Multi-client server
 - [ ] M9 · v1.0 release hardening
 
@@ -137,6 +138,8 @@ bash scripts/test_secure_tun_namespaces.sh ./build/kryptalink
 
 For manual peer setup and JSON diagnostics, use the
 [secure tunnel runbook](docs/TUNNEL.md#peer-configuration-m7).
+For installation and service operation, see
+[packaged least-privilege operation](docs/TUNNEL.md#packaged-least-privilege-operation-m7).
 
 ---
 

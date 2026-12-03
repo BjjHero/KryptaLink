@@ -689,6 +689,82 @@ startup and shutdown records while the other peer used default text logs.
 The runbook documents foreground setup and teardown. A packaged
 least-privilege deployment remains open.
 
+### M7 packaged operation closeout
+
+On 2026-12-03, implementation checkpoint `e4289ca` on
+`milestone/m7-configuration-operations` added CMake installation of the secure
+binary, the `kryptalink-tun` helper, a systemd service template, and peer/network
+examples. This closes the remaining manual interface-configuration gap.
+The [installation runbook](TUNNEL.md#packaged-least-privilege-operation-m7)
+documents account creation, credential permissions, validation, startup,
+diagnosis, and teardown without source changes.
+
+The helper creates a persistent TUN assigned to the dedicated service user,
+sets IPv4 addressing and MTU 1384, and disables interface-local IPv6. An owned
+persistent TUN lets its owner attach without `CAP_NET_ADMIN`. Only preparation
+and cleanup require networking privileges; the forwarding process has no
+capabilities. No file capabilities, default routes, NAT, or firewall changes
+are installed. Persistent means the interface survives descriptor closure,
+so explicit teardown is required after stopping the process. The service
+template supplies that ordering and runs cleanup after startup failures.
+The helper refuses existing interfaces on setup and unmarked interfaces on
+teardown, rolls back partial setup, and accepts repeated teardown of an
+absent interface. Installed config directories and privileged network settings
+are root-owned; private keys are readable by their dedicated service owner.
+
+Validation used Ubuntu 26.04 in WSL, GCC 15.2.0, and OpenSSL 3.5.5:
+
+- A fresh secure configure/build with warnings treated as errors passed all
+  six CTest groups. A fresh baseline build passed all four baseline groups.
+- CMake installation into `cmake-build-m7/stage` produced the binary, executable
+  helper, unit, and examples without changing the host installation.
+- The namespace test passed using the staged binary and helper with
+  `--packaged`. Both live forwarding processes had zero effective, permitted,
+  bounding, and ambient capabilities and `NoNewPrivs=1`. Namespace UID 0 mapped
+  to the invoking unprivileged WSL user; this was not host-root execution.
+- Each direction received three ordinary ping replies and one 1384-byte IPv4
+  reply with fragmentation disabled, with zero packet loss. Each peer sent
+  8 records, received 24, wrote 8 originals to TUN, and rejected 16 altered or
+  replayed records. JSON counters and text counters matched expectations.
+- Invalid-address setup and replacement of an existing interface were rejected.
+  Explicit teardown removed both persistent TUNs and connected routes, repeated
+  teardown succeeded, and removal of unmanaged `lo` was refused. Both peers'
+  control and data UDP sockets were absent after shutdown.
+- The original non-persistent real-TUN namespace regression also passed.
+- Bash syntax validation and Git whitespace checks passed. `systemd-analyze
+  verify` passed with executable paths redirected to the staged package. The
+  original-path check reported the deliberately uninstalled `/usr/local`
+  executables as missing. WSL's Windows-mounted filesystem also produced
+  executable/world-writable unit-file mode warnings during static verification;
+  install files on a native Linux filesystem with the documented ownership.
+  No required lab dependency was missing. Optional `rg` was absent inside WSL;
+  local systemd reference inspection used `grep` instead.
+
+Reproduce the secure build and staged-package acceptance from the repository:
+
+```bash
+cmake -S . -B cmake-build-m7 -DKRYPTALINK_BUILD_DATA_PLANE=ON \
+  -DKRYPTALINK_WARNINGS_AS_ERRORS=ON
+cmake --build cmake-build-m7 --parallel 2
+ctest --test-dir cmake-build-m7 --output-on-failure
+DESTDIR="$PWD/cmake-build-m7/stage" cmake --install cmake-build-m7
+KRYPTALINK_TUN_HELPER=./cmake-build-m7/stage/usr/local/libexec/kryptalink-tun \
+  bash scripts/test_secure_tun_namespaces.sh \
+  ./cmake-build-m7/stage/usr/local/bin/kryptalink --packaged
+bash scripts/test_secure_tun_namespaces.sh ./cmake-build-m7/kryptalink
+cmake -S . -B cmake-build-m7-baseline -DKRYPTALINK_WARNINGS_AS_ERRORS=ON
+cmake --build cmake-build-m7-baseline --parallel 2
+ctest --test-dir cmake-build-m7-baseline --output-on-failure
+```
+
+M7 is complete against its operator-workflow gate. The lab does not boot
+systemd, so the template's actual service-manager lifecycle and sandbox remain
+unverified. The encrypted two-VM run also remains unverified and needs fresh
+owner approval before any privileged VM test. All M4 acceptance records were
+preserved. No host service was installed or started, no VM was accessed, and
+GitHub publication remains pending explicit direction. Multi-client support
+and release hardening remain M8 and M9 work.
+
 ## Documentation standard for future milestones
 
 Every completed milestone must update this journal with:
