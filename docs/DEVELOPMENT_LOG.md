@@ -767,6 +767,29 @@ and release hardening remain M8 and M9 work.
 
 ## Documentation standard for future milestones
 
+### Additional M7 service lifecycle validation
+
+On 2026-12-03, the owner approved a temporary root/systemd WSL lab and a new
+two-VM deployment test. `scripts/test_secure_tun_systemd.py` exercised the
+packaged unit with paths redirected to a root-owned temporary installation,
+a dedicated non-root account, and two isolated network namespaces. Both live
+processes had the dedicated UID, zero effective/permitted/bounding/ambient
+capabilities, and `NoNewPrivs=1`. Start, an active restart of both services,
+stop, and missing-private-key startup failure all passed. Each successful
+session delivered ordinary and 1384-byte IPv4 pings both ways with zero loss;
+each peer's shutdown log recorded 8 packets delivered. No TUN interfaces or
+configured UDP sockets remained after stop or failed startup. The temporary
+accounts, namespaces, runtime units, installation, and credentials were removed.
+Logs are retained locally under `cmake-build-m7/systemd-lab-2`.
+
+The approved SSH readiness checks found VM A reachable at `user@192.168.56.101`
+with the required commands and TUN, but sudo requires interactive authentication.
+VM B at `192.168.56.102` timed out. No privileged VM operation or source transfer
+was performed. The owner was asked to start/check VM B and use console-side
+sudo scripts without disclosing a password. Two-VM encrypted operation remains
+unverified; the WSL result now verifies the actual service-manager lifecycle
+and sandbox rather than only the unit syntax.
+
 Every completed milestone must update this journal with:
 
 1. The problem being solved.

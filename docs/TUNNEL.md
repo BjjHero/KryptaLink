@@ -304,6 +304,16 @@ not boot systemd or verify a two-VM service deployment.
 bash scripts/test_secure_tun_namespaces.sh ./build/kryptalink --packaged
 ```
 
+With explicit administrator approval, validate the actual systemd sandbox on
+a disposable Linux/WSL lab. The test creates a temporary account, runtime-only
+units, two connected network namespaces, and test credentials under `/run`.
+It checks active restart and failed-start cleanup as well as normal traffic.
+It removes these resources and retains logs in a new report directory:
+
+```bash
+sudo python3 scripts/test_secure_tun_systemd.py ./build/kryptalink ./build/systemd-report
+```
+
 ## Drop categories and counters
 
 The runtime distinguishes oversized or invalid local packets from malformed,
