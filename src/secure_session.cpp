@@ -9,6 +9,7 @@
 #include <openssl/err.h>
 #include <openssl/kdf.h>
 #include <openssl/ssl.h>
+#include <openssl/pem.h>
 
 #include <algorithm>
 #include <array>
@@ -91,6 +92,31 @@ void checkSystem(int result, const char *operation)
     }
 }
 
+void freeCrlInfo(STACK_OF(X509_INFO) *info)
+{
+    sk_X509_INFO_pop_free(info, X509_INFO_free);
+}
+
+void configureRevocation(SSL_CTX *context, const char *path)
+{
+    if (path == nullptr) return;
+    OpenSslPtr<BIO, BIO_free> input{BIO_new_file(path, "r"), BIO_free};
+    require(input != nullptr, "open configured CRL file");
+    const auto rejectPassword = [](char *, int, int, void *) { return 0; };
+    OpenSslPtr<STACK_OF(X509_INFO), freeCrlInfo> entries{
+        PEM_X509_INFO_read_bio(input.get(), nullptr, rejectPassword, nullptr), freeCrlInfo};
+    require(entries != nullptr && sk_X509_INFO_num(entries.get()) > 0, "parse configured CRL bundle");
+    for (int index = 0; index < sk_X509_INFO_num(entries.get()); ++index)
+    {
+        const auto *entry = sk_X509_INFO_value(entries.get(), index);
+        require(entry->crl != nullptr && entry->x509 == nullptr && entry->x_pkey == nullptr,
+                "CRL bundle must contain only PEM CRLs");
+        require(X509_STORE_add_crl(SSL_CTX_get_cert_store(context), entry->crl) == 1, "load configured CRL");
+    }
+    require(X509_VERIFY_PARAM_set_flags(SSL_CTX_get0_param(context),
+                X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL) == 1, "enable chain CRL checks");
+}
+
 Peer makePeer(const SessionSocket &local, const sockaddr_in &remote, const SessionCredentials &config,
               const char *ca_file, bool responder)
 {
@@ -111,6 +137,7 @@ Peer makePeer(const SessionSocket &local, const sockaddr_in &remote, const Sessi
 
     require(SSL_CTX_load_verify_locations(context.get(), ca_file, nullptr) == 1,
             "load lab CA");
+    configureRevocation(context.get(), config.crl_file);
     require(SSL_CTX_use_certificate_chain_file(context.get(), config.certificate) == 1,
             "load peer certificate");
     require(SSL_CTX_use_PrivateKey_file(context.get(), config.private_key, SSL_FILETYPE_PEM) == 1 &&

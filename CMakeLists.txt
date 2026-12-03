@@ -142,6 +142,12 @@ if(KRYPTALINK_BUILD_FUZZERS)
 endif()
 
 if(BUILD_TESTING)
+    if(KRYPTALINK_BUILD_SESSION_PROBE)
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME certificate_revocation COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/crl_tests.py" "$<TARGET_FILE:kryptalink_session_probe>")
+        set_tests_properties(certificate_revocation PROPERTIES TIMEOUT 180)
+    endif()
     if(KRYPTALINK_BUILD_DATA_PLANE)
         add_executable(kryptalink_handshake_backoff_tests tests/handshake_backoff_tests.cpp)
         target_include_directories(kryptalink_handshake_backoff_tests PRIVATE include)

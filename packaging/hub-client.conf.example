@@ -6,4 +6,5 @@ certificate=client-a.pem
 private_key=client-a.key
 idle_timeout_seconds=300
 rekey_interval_seconds=300
+# crl=revocations.pem
 peer=initiator,192.168.56.101,51821,51820,11,10.77.0.1,REPLACE_WITH_HUB_SHA256

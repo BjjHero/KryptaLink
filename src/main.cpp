@@ -279,11 +279,12 @@ struct SecureOptions
     std::string certificate;
     std::string key;
     kryptalink::CertificateFingerprint pin;
+    std::string crl;
 };
 
-constexpr std::array<std::string_view, 11> kSecureFields{
+constexpr std::array<std::string_view, 12> kSecureFields{
     "role", "tun_name", "local_ip", "peer_ip", "control_port", "data_port",
-    "session_id", "ca", "certificate", "private_key", "peer_pin",
+    "session_id", "ca", "certificate", "private_key", "peer_pin", "crl",
 };
 using SecureFields = std::array<std::string, kSecureFields.size()>;
 
@@ -346,7 +347,7 @@ SecureFields readSecureFields(const std::filesystem::path &path)
     }
     for (std::size_t index = 0; index < fields.size(); ++index)
     {
-        if (fields[index].empty())
+        if (index != 11 && fields[index].empty())
         {
             throw std::invalid_argument("missing config field: " + std::string(kSecureFields[index]));
         }
@@ -355,6 +356,7 @@ SecureFields readSecureFields(const std::filesystem::path &path)
     {
         fields[index] = (path.parent_path() / fields[index]).lexically_normal().string();
     }
+    if (!fields[11].empty()) fields[11] = (path.parent_path() / fields[11]).lexically_normal().string();
     return fields;
 }
 
@@ -378,14 +380,14 @@ SecureOptions parseSecureOptions(const SecureFields &fields)
     static_cast<void>(sessionAddress(fields[2].c_str(), control_port));
     static_cast<void>(sessionAddress(fields[3].c_str(), control_port));
     return {role, fields[1], fields[2], fields[3], control_port, data_port, session_id,
-            fields[7], fields[8], fields[9], parseFingerprint(fields[10])};
+            fields[7], fields[8], fields[9], parseFingerprint(fields[10]), fields[11]};
 }
 
 void runSecureTunnel(const SecureOptions &options, bool json = false)
 {
     using namespace kryptalink;
     const SessionCredentials credentials{options.certificate.c_str(), options.key.c_str(),
-                                         options.pin};
+                                         options.pin, options.crl.empty() ? nullptr : options.crl.c_str()};
     auto control = bindSessionSocket(sessionAddress(options.local_ip.c_str(), options.control_port));
     const auto remote = sessionAddress(options.peer_ip.c_str(), options.control_port);
     UdpTransport transport(options.data_port, options.local_ip);
@@ -506,7 +508,7 @@ int main(int argc, char *argv[])
                 return EXIT_FAILURE;
             }
             SecureFields fields;
-            for (std::size_t index = 0; index < fields.size(); ++index)
+            for (std::size_t index = 0; index < 11; ++index)
             {
                 fields[index] = argv[index + 2];
             }

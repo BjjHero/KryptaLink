@@ -319,9 +319,14 @@ sudo python3 scripts/test_secure_tun_systemd.py ./build/kryptalink ./build/syste
 
 Operators must provision peer certificates with validity of at most 24 hours
 and maintain a renewal procedure. This lifetime is an operational requirement
-and is not enforced by the executable. The current implementation performs
-chain, expiry and exact pin verification but does not consult CRLs or OCSP.
-Publishing a CRL alone does not disable a peer in this version.
+and is not enforced by the executable. Chain, expiry and exact pin verification
+always apply. Configure revocation enforcement by adding ``crl=revocations.pem``
+to each peer or hub config. Paths resolve against the config directory.
+The optional bundle must contain only PEM CRLs. OpenSSL validates signatures,
+issuer coverage, revocation status and validity periods for the complete peer
+chain. Missing or invalid CRL material prevents new authentication. Omitting
+the field retains the legacy pin-and-chain policy. check-config validates
+syntax only. Runtime authentication validates the bundle.
 
 On suspected peer-key compromise, immediately stop the affected tunnel at both
 ends. For a hub, stop the hub while removing that peer entry or replacing its
@@ -340,6 +345,25 @@ all affected certificates and all associated pins before restarting.
 Use a dedicated local service account stored in `/etc/passwd` for the packaged
 deployment. The helper resolves its UID using the system account database.
 Sites using network account lookup must account for lookup delays during setup.
+
+## Maintaining CRLs
+
+Generate CRLs through the issuing CA's managed certificate database, for example
+`openssl ca -config ca.conf -revoke compromised-peer.pem` followed by
+`openssl ca -config ca.conf -gencrl -out issuer.crl.pem`. Provide a current
+signed CRL for each issuer required by the verified chain, including intermediate
+CAs when applicable. Concatenate those PEM CRLs into the configured bundle.
+Keep the CA signing key outside the tunnel hosts. Distribute the public bundle
+through an authenticated administrative channel and install it with root
+ownership, service-group read access and no service-user write access.
+
+Replace the bundle atomically before its nextUpdate deadline. A fresh handshake
+loads the current file. Existing sessions are not retroactively invalidated.
+For immediate revocation, stop affected peers or the hub, publish the updated
+bundle and remove or replace compromised pins, then restart with the new policy.
+CRL failures during hub renewal prevent new keys from being installed while the
+existing session can continue until idle expiry, packet exhaustion or explicit
+stop. Automatic OCSP queries and CRL downloads are not implemented.
 
 ## Session packet limit
 

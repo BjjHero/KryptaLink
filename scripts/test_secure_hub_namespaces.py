@@ -20,6 +20,7 @@ def main():
     parser.add_argument("binary", type=Path)
     parser.add_argument("report_directory", type=Path)
     parser.add_argument("--periodic-rekey", action="store_true")
+    parser.add_argument("--crl", action="store_true")
     parser.add_argument("--rekey-test-interval", type=int, default=2)
     args = parser.parse_args()
     mapping = Path("/proc/self/uid_map").read_text().split()
@@ -113,7 +114,18 @@ def main():
                 config_path = base / (name + ".conf")
                 config_path.write_text(text.replace("idle_timeout_seconds=3", "idle_timeout_seconds=60")
                     + f"rekey_interval_seconds={args.rekey_test_interval}\n")
+            if args.crl:
+                with (base / (name + ".conf")).open("a") as settings:
+                    settings.write("crl=ca.crl\n")
             run(str(binary), "check-hub-config", str(base / (name + ".conf")))
+        if args.crl:
+            (base / "crl-index").touch()
+            (base / "crlnumber").write_text("1000\n")
+            (base / "crl.conf").write_text(f"[ca]\ndefault_ca=issuer\n[issuer]\n"
+                f"database={base}/crl-index\nnew_certs_dir={base}\ncertificate={base}/ca.pem\n"
+                f"private_key={base}/ca.key\ncrlnumber={base}/crlnumber\n"
+                "default_md=sha256\ndefault_crl_days=1\n")
+            run("openssl", "ca", "-gencrl", "-config", str(base / "crl.conf"), "-out", str(base / "ca.crl"))
         hub = launch(0)
         until(lambda: ":51823" in net(0, "ss", "-H", "-uan"), "both responder sockets")
         first, second = launch(1), launch(2)

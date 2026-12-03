@@ -30,6 +30,7 @@ struct SessionCredentials
     const char *certificate;
     const char *private_key;
     CertificateFingerprint expected_peer;
+    const char *crl_file{nullptr};
 };
 
 struct SessionSocket

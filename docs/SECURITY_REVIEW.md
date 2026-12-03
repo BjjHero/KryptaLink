@@ -32,10 +32,11 @@ evaluations supersede its dependency counts.
   must use updated hub mode. Standalone tunnels retain explicit restart behavior.
 - Handshake failures now use per-peer exponential backoff with jitter, capped
   at 60 seconds and reset after successful authentication.
-- Certificate revocation remains an operational policy based on stopping the
-  affected sessions and removing/replacing pins. The runbook specifies short
-  certificate lifetimes and compromised-key/CA procedures. CRL/OCSP enforcement
-  remains unimplemented, and certificate lifetime policy is operator-enforced.
+- Optional `crl` configuration now enforces complete-chain CRL verification
+  during handshakes and renewal. The bundle cannot add trust anchors or prompt
+  for passwords. Existing sessions still require explicit stop for immediate
+  revocation. CRL distribution, renewal and certificate lifetime remain operator
+  responsibilities. Automatic OCSP checking remains unimplemented.
 
 The HKDF reference is [RFC 5869 section 2.2](https://www.rfc-editor.org/rfc/rfc5869.html#section-2.2).
 The original reviewer report is retained as supplied. M9 remains open pending

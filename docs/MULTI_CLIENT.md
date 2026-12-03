@@ -79,6 +79,14 @@ retains explicit operator restart behavior. In-flight packets can be dropped
 during key cutover because old keys are retired immediately. Stop requests
 cancel pending handshakes at approximately 100-ms poll intervals.
 
+Set optional `crl=revocations.pem` to enforce signed, current CRLs for every
+issuer in the peer chain. Relative paths resolve against the configuration
+directory. The current bundle is loaded for each handshake, including renewal.
+Missing, malformed, revoked, expired or unverifiable CRL material prevents new
+authentication. Use the same CRL policy on clients and hub. Immediate revocation
+also requires stopping affected active sessions. See the CRL maintenance and
+incident-response procedures in TUNNEL.md.
+
 ## Foreground or systemd operation
 
 Prepare a persistent owned TUN before dropping privileges. Set its address to

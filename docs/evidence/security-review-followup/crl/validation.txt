@@ -1,0 +1,13 @@
+PASS: legacy credentials without CRL
+PASS: valid unrevoked peers with CRL
+PASS: missing CRL fails closed
+PASS: malformed CRL fails closed
+PASS: CA certificate is not accepted as a CRL
+PASS: CRL file cannot extend the CA trust store
+PASS: encrypted key supplied as CRL fails without prompting
+PASS: expired CRL fails closed
+PASS: not-yet-valid CRL fails closed
+PASS: invalid CRL signature fails closed
+PASS: CRL for unrelated issuer fails closed
+PASS: revoked a rejected despite matching pin
+PASS: revoked b rejected despite matching pin

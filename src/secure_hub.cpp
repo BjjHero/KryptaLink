@@ -43,6 +43,7 @@ struct HubConfig
     std::string ip;
     Ipv4Address tunnel_ip;
     std::string ca, certificate, key;
+    std::string crl;
     std::chrono::seconds idle_timeout;
     std::chrono::seconds rekey_interval;
     std::vector<PeerConfig> peers;
@@ -110,13 +111,14 @@ HubConfig readConfig(const std::string &filename)
             continue;
         }
         const std::set<std::string> allowed{"tun_name", "local_ip", "tunnel_ip", "ca",
-            "certificate", "private_key", "idle_timeout_seconds", "rekey_interval_seconds"};
+            "certificate", "private_key", "idle_timeout_seconds", "rekey_interval_seconds", "crl"};
         if (!allowed.contains(key) || !settings.emplace(key, value).second)
         {
             throw std::invalid_argument("unknown or duplicate hub field: " + key);
         }
     }
-    const auto required_count = settings.contains("rekey_interval_seconds") ? 8U : 7U;
+    const auto required_count = 7U + (settings.contains("rekey_interval_seconds") ? 1U : 0U)
+        + (settings.contains("crl") ? 1U : 0U);
     if (settings.size() != required_count || peers.empty() || peers.size() > 32)
     {
         throw std::invalid_argument("hub config requires seven settings and 1-32 peer entries");
@@ -139,7 +141,7 @@ HubConfig readConfig(const std::string &filename)
         return (std::filesystem::path(filename).parent_path() / settings.at(field)).lexically_normal().string();
     };
     HubConfig config{tun, settings.at("local_ip"), parseIpv4Address(settings.at("tunnel_ip")),
-        path("ca"), path("certificate"), path("private_key"), std::chrono::seconds(idle),
+        path("ca"), path("certificate"), path("private_key"), settings.contains("crl") ? path("crl") : "", std::chrono::seconds(idle),
         std::chrono::seconds(rekey), {}};
     static_cast<void>(sessionAddress(config.ip.c_str(), 1));
     std::set<std::uint16_t> ports;
@@ -290,7 +292,8 @@ void runSecureHub(const std::string &path, const std::function<bool()> &stop)
             {
                 const auto peer = config.peers[index];
                 worker.handshake = std::async(std::launch::async, [peer, &config, &stop] {
-                    const SessionCredentials credentials{config.certificate.c_str(), config.key.c_str(), peer.pin};
+                    const SessionCredentials credentials{config.certificate.c_str(), config.key.c_str(), peer.pin,
+                        config.crl.empty() ? nullptr : config.crl.c_str()};
                     return establishSession(bindSessionSocket(sessionAddress(config.ip.c_str(), peer.control_port)),
                         sessionAddress(peer.ip.c_str(), peer.control_port), credentials, config.ca.c_str(), peer.role, stop);
                 });

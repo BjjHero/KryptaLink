@@ -29,6 +29,7 @@ jobs:
           -DBUILD_TESTING=ON
           -DKRYPTALINK_WARNINGS_AS_ERRORS=ON
           -DKRYPTALINK_BUILD_DATA_PLANE=${{ matrix.secure }}
+          -DKRYPTALINK_BUILD_SESSION_PROBE=${{ matrix.secure }}
 
       - name: Build
         run: cmake --build build --parallel
@@ -44,6 +45,7 @@ jobs:
         run: >-
           cmake -S . -B build -DCMAKE_CXX_COMPILER=clang++
           -DCMAKE_BUILD_TYPE=Debug -DKRYPTALINK_BUILD_DATA_PLANE=ON
+          -DKRYPTALINK_BUILD_SESSION_PROBE=ON
           -DKRYPTALINK_BUILD_FUZZERS=ON -DKRYPTALINK_WARNINGS_AS_ERRORS=ON
       - name: Build and test with ASan and UBSan
         run: |
