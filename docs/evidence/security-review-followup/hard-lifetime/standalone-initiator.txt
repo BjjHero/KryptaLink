@@ -1,0 +1,1 @@
+PASS: standalone initiator stops with lifetime error despite continuous traffic; cleanup

@@ -362,8 +362,21 @@ loads the current file. Existing sessions are not retroactively invalidated.
 For immediate revocation, stop affected peers or the hub, publish the updated
 bundle and remove or replace compromised pins, then restart with the new policy.
 CRL failures during hub renewal prevent new keys from being installed while the
-existing session can continue until idle expiry, packet exhaustion or explicit
-stop. Automatic OCSP queries and CRL downloads are not implemented.
+existing session can continue only until its hard lifetime, idle expiry,
+packet exhaustion or explicit stop. Automatic OCSP queries and CRL downloads are not implemented.
+
+## Hard authenticated-session lifetime
+
+Both secure modes accept optional `max_session_age_seconds` (2-86400),
+defaulting to 300 seconds even for older configurations and positional CLI
+invocations. The deadline starts before the handshake and is never refreshed
+by traffic. Hub initiators renew before expiry, and an unsuccessful renewal
+cannot preserve keys past that deadline. Standalone secure-tunnel exits with
+a lifetime error and requires operator restart, which also triggers service
+teardown. For unattended continuous operation, use updated hub mode at both
+ends, including one-peer clients. A hard deadline can interrupt traffic when
+renewal fails. Distributing a current revocation bundle is necessary for CRL
+policy to reject subsequent handshakes. Immediate containment still uses stop.
 
 ## Session packet limit
 

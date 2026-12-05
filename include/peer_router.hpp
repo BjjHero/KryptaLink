@@ -29,8 +29,10 @@ class PeerRouter
 public:
     using Clock = std::chrono::steady_clock;
     PeerRouter(Ipv4Address local, std::vector<PeerRoute> routes,
-               std::chrono::seconds idle_timeout);
-    void install(std::size_t peer, SessionKeys keys, Clock::time_point now);
+               std::chrono::seconds idle_timeout,
+               std::chrono::seconds max_session_age = std::chrono::seconds(300));
+    void install(std::size_t peer, SessionKeys keys, Clock::time_point now,
+                 std::optional<Clock::time_point> handshake_started = {});
     void retire(std::size_t peer);
     [[nodiscard]] bool rekeyRecommended(std::size_t peer) const;
     [[nodiscard]] bool active(std::size_t peer, Clock::time_point now);
@@ -45,9 +47,11 @@ private:
         PeerRoute route;
         std::unique_ptr<EncryptedData> protection;
         Clock::time_point deadline{};
+        Clock::time_point authenticated_until{};
     };
     Ipv4Address m_local;
     std::chrono::seconds m_idle_timeout;
+    std::chrono::seconds m_max_session_age;
     std::vector<Peer> m_peers;
 };
 } // namespace kryptalink

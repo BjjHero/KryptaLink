@@ -101,6 +101,32 @@ void testActiveReplacement()
            "renewing A changed B's keys or replay state");
 }
 
+void testHardLifetime()
+{
+    const auto local = parseIpv4Address("10.77.0.1");
+    const auto a = parseIpv4Address("10.77.0.2");
+    const auto now = PeerRouter::Clock::now();
+    PeerRouter router(local, {{a, 11}}, 60s, 5s);
+    router.install(0, keys(1, 2), now);
+    EncryptedData peer(11, keys(2, 1));
+    for (unsigned second = 0; second < 5; ++second)
+    {
+        const auto time = now + std::chrono::seconds(second);
+        expect(router.seal(packet(local, a), time).has_value(), "active outbound traffic failed");
+        expect(router.open(0, peer.seal(packet(a, local)), time).has_value(), "active inbound traffic failed");
+    }
+    expect(!router.seal(packet(local, a), now + 5s), "traffic extended hard sending lifetime");
+    expect(!router.open(0, peer.seal(packet(a, local)), now + 5s), "traffic extended hard receiving lifetime");
+    router.install(0, keys(3, 4), now + 6s, now);
+    expect(!router.active(0, now + 6s), "delayed handshake bypassed original authentication deadline");
+    router.install(0, keys(5, 6), now + 7s);
+    bool future_rejected = false;
+    try { router.install(0, keys(7, 8), now + 7s, now + 8s); }
+    catch (const std::invalid_argument &) { future_rejected = true; }
+    expect(future_rejected, "future authentication start was accepted");
+    expect(router.active(0, now + 11s) && !router.active(0, now + 12s), "fresh authentication lifetime is wrong");
+}
+
 void testValidation()
 {
     const auto local = parseIpv4Address("10.77.0.1");
@@ -130,6 +156,7 @@ int main()
     {
         testIsolation();
         testActiveReplacement();
+        testHardLifetime();
         testValidation();
         std::cout << "Peer routing, spoof rejection, expiry and reconnect tests passed\n";
         return 0;

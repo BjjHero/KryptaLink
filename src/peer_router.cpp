@@ -34,10 +34,11 @@ Ipv4Address parseIpv4Address(const std::string &text)
 }
 
 PeerRouter::PeerRouter(Ipv4Address local, std::vector<PeerRoute> routes,
-                       std::chrono::seconds idle_timeout)
-    : m_local(local), m_idle_timeout(idle_timeout)
+                       std::chrono::seconds idle_timeout, std::chrono::seconds max_session_age)
+    : m_local(local), m_idle_timeout(idle_timeout), m_max_session_age(max_session_age)
 {
-    if (!unicast(local) || routes.empty() || routes.size() > 32 || idle_timeout.count() < 1)
+    if (!unicast(local) || routes.empty() || routes.size() > 32 || idle_timeout.count() < 1 ||
+        max_session_age.count() < 2 || max_session_age.count() > 86400)
     {
         throw std::invalid_argument("router requires a local unicast IP, 1-32 peers and positive idle timeout");
     }
@@ -50,16 +51,20 @@ PeerRouter::PeerRouter(Ipv4Address local, std::vector<PeerRoute> routes,
         {
             throw std::invalid_argument("peer routes require unique unicast IPs and nonzero session IDs");
         }
-        m_peers.push_back(Peer{route, nullptr, {}});
+        m_peers.push_back(Peer{route, nullptr, {}, {}});
     }
 }
 
-void PeerRouter::install(std::size_t peer, SessionKeys keys, Clock::time_point now)
+void PeerRouter::install(std::size_t peer, SessionKeys keys, Clock::time_point now,
+                          std::optional<Clock::time_point> handshake_started)
 {
     auto &entry = m_peers.at(peer);
+    if (handshake_started && *handshake_started > now)
+        throw std::invalid_argument("authentication start cannot be in the future");
     auto replacement = std::make_unique<EncryptedData>(entry.route.session_id, std::move(keys));
     entry.protection = std::move(replacement);
     entry.deadline = now + m_idle_timeout;
+    entry.authenticated_until = handshake_started.value_or(now) + m_max_session_age;
 }
 
 void PeerRouter::retire(std::size_t peer)
@@ -76,7 +81,7 @@ bool PeerRouter::rekeyRecommended(std::size_t peer) const
 bool PeerRouter::active(std::size_t peer, Clock::time_point now)
 {
     auto &entry = m_peers.at(peer);
-    if (now >= entry.deadline)
+    if (now >= entry.deadline || now >= entry.authenticated_until)
     {
         entry.protection.reset();
     }

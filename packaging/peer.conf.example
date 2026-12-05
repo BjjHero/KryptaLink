@@ -11,3 +11,4 @@ private_key=peer.key
 peer_pin=REPLACE_WITH_REMOTE_CERTIFICATE_SHA256
 # Enable signed, current CRLs for every CA in the peer chain:
 # crl=revocations.pem
+max_session_age_seconds=300

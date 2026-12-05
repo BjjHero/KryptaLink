@@ -50,3 +50,20 @@ The supplied SECURITY_REVIEW_FOLLOWUP_REPORT.md reviews 2c68067 through code ins
 Its stated 300-second bound on existing-session revocation is incorrect. Failed renewal leaves the current protection object installed, and valid traffic refreshes the idle deadline. The configured renewal interval schedules authentication attempts but does not impose a hard lifetime on the old session. A revoked active peer can therefore continue beyond the interval until explicit stop, inactivity or packet exhaustion. The incident-response runbook already requires explicit stop for immediate revocation. A hard maximum authenticated-session lifetime and a live revocation-under-continuous-traffic regression should be considered before accepting a bounded revocation-latency claim.
 
 The report should be corrected and reassessed before release acceptance. Specialist cryptographic/protocol review and explicit operator disposition of the accurate residual risks remain open. Both supplied reports are retained unchanged.
+
+## Hard-lifetime remediation after the follow-up assessment
+
+The above latency correction describes checkpoint 2c68067. Updated hub and
+standalone secure modes now enforce max_session_age_seconds, default 300 and
+configurable from 2 to 86400. The hard deadline is based on handshake start,
+including in-flight validation, and is independent of idle traffic. Failed
+renewal does not extend it. Hub renewal is scheduled by half the hard lifetime
+or the configured interval, whichever is earlier. Standalone mode exits at
+expiry and requires restart. Configuring CRLs remains necessary for revoked
+certificates to fail new authentication. Operator publication and local
+installation of updated CRLs are prerequisites to a revocation-latency bound.
+
+The verifier-side live regression uses a six-second policy while the revoked
+sender stays active with a 60-second policy, and confirms delivery stops
+within the verifier deadline despite continuous traffic. Independent review
+of this remediation and residual-risk acceptance remain pending.

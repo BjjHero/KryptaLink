@@ -46,6 +46,7 @@ struct HubConfig
     std::string crl;
     std::chrono::seconds idle_timeout;
     std::chrono::seconds rekey_interval;
+    std::chrono::seconds max_session_age;
     std::vector<PeerConfig> peers;
 };
 
@@ -111,14 +112,14 @@ HubConfig readConfig(const std::string &filename)
             continue;
         }
         const std::set<std::string> allowed{"tun_name", "local_ip", "tunnel_ip", "ca",
-            "certificate", "private_key", "idle_timeout_seconds", "rekey_interval_seconds", "crl"};
+            "certificate", "private_key", "idle_timeout_seconds", "rekey_interval_seconds", "crl", "max_session_age_seconds"};
         if (!allowed.contains(key) || !settings.emplace(key, value).second)
         {
             throw std::invalid_argument("unknown or duplicate hub field: " + key);
         }
     }
     const auto required_count = 7U + (settings.contains("rekey_interval_seconds") ? 1U : 0U)
-        + (settings.contains("crl") ? 1U : 0U);
+        + (settings.contains("crl") ? 1U : 0U) + (settings.contains("max_session_age_seconds") ? 1U : 0U);
     if (settings.size() != required_count || peers.empty() || peers.size() > 32)
     {
         throw std::invalid_argument("hub config requires seven settings and 1-32 peer entries");
@@ -130,6 +131,9 @@ HubConfig readConfig(const std::string &filename)
         throw std::invalid_argument("hub TUN name must contain 1-15 letters, digits, underscores or hyphens");
     }
     const auto idle = number<unsigned>(settings.at("idle_timeout_seconds"));
+    const auto max_age = settings.contains("max_session_age_seconds")
+        ? number<unsigned>(settings.at("max_session_age_seconds")) : 300U;
+    if (max_age < 2 || max_age > 86400) throw std::invalid_argument("max session age must be 2-86400 seconds");
     const auto rekey = settings.contains("rekey_interval_seconds")
         ? number<unsigned>(settings.at("rekey_interval_seconds")) : 300U;
     if (rekey > 86400) throw std::invalid_argument("hub rekey interval must be 1-86400 seconds");
@@ -142,7 +146,7 @@ HubConfig readConfig(const std::string &filename)
     };
     HubConfig config{tun, settings.at("local_ip"), parseIpv4Address(settings.at("tunnel_ip")),
         path("ca"), path("certificate"), path("private_key"), settings.contains("crl") ? path("crl") : "", std::chrono::seconds(idle),
-        std::chrono::seconds(rekey), {}};
+        std::chrono::seconds(rekey), std::chrono::seconds(max_age), {}};
     static_cast<void>(sessionAddress(config.ip.c_str(), 1));
     std::set<std::uint16_t> ports;
     std::set<CertificateFingerprint> pins;
@@ -173,7 +177,7 @@ HubConfig readConfig(const std::string &filename)
     }
     std::vector<PeerRoute> routes;
     for (const auto &peer : config.peers) routes.push_back(peer.route);
-    static_cast<void>(PeerRouter(config.tunnel_ip, std::move(routes), config.idle_timeout));
+    static_cast<void>(PeerRouter(config.tunnel_ip, std::move(routes), config.idle_timeout, config.max_session_age));
     return config;
 }
 
@@ -220,7 +224,7 @@ void runSecureHub(const std::string &path, const std::function<bool()> &stop)
     const auto config = readConfig(path);
     std::vector<PeerRoute> routes;
     for (const auto &peer : config.peers) routes.push_back(peer.route);
-    PeerRouter router(config.tunnel_ip, std::move(routes), config.idle_timeout);
+    PeerRouter router(config.tunnel_ip, std::move(routes), config.idle_timeout, config.max_session_age);
     TunDevice tun(config.tun);
     tun.create();
     struct Worker
@@ -229,6 +233,7 @@ void runSecureHub(const std::string &path, const std::function<bool()> &stop)
         std::future<SessionKeys> handshake;
         Clock::time_point retry_at{};
         Clock::time_point rekey_at{};
+        Clock::time_point handshake_started{};
         HandshakeBackoff backoff;
         bool was_active{false};
     };
@@ -257,9 +262,17 @@ void runSecureHub(const std::string &path, const std::function<bool()> &stop)
             {
                 try
                 {
-                    router.install(index, worker.handshake.get(), now);
+                    router.install(index, worker.handshake.get(), now, worker.handshake_started);
+                    if (!router.active(index, now))
+                    {
+                        worker.retry_at = now;
+                        event("peer_authentication_expired", index);
+                        continue;
+                    }
                     worker.backoff.succeeded();
-                    worker.rekey_at = now + config.rekey_interval;
+                    worker.rekey_at = worker.handshake_started + std::min(
+                        std::chrono::duration_cast<std::chrono::milliseconds>(config.rekey_interval),
+                        std::chrono::duration_cast<std::chrono::milliseconds>(config.max_session_age) / 2);
                     worker.retry_at = now;
                     event("peer_authenticated", index);
                 }
@@ -291,6 +304,7 @@ void runSecureHub(const std::string &path, const std::function<bool()> &stop)
             if ((!active || responder || renewal_due) && !worker.handshake.valid() && now >= worker.retry_at)
             {
                 const auto peer = config.peers[index];
+                worker.handshake_started = Clock::now();
                 worker.handshake = std::async(std::launch::async, [peer, &config, &stop] {
                     const SessionCredentials credentials{config.certificate.c_str(), config.key.c_str(), peer.pin,
                         config.crl.empty() ? nullptr : config.crl.c_str()};

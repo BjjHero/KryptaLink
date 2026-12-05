@@ -62,13 +62,19 @@ peer=initiator,192.168.56.101,51821,51820,11,10.77.0.1,HUB_PIN
 Use the same idle timeout at both ends (1-86400 seconds). An idle session is
 re-authenticated automatically; failed handshakes use per-peer exponential backoff starting at one second, doubling to a 60-second cap, with up to one second of jitter inside that cap. Successful authentication resets the backoff.
 
-Initiators renew keys every 300 seconds even during continuous traffic. Set
-optional `rekey_interval_seconds` to 1-86400 seconds to change this interval.
+Set optional `max_session_age_seconds` to 2-86400 seconds, default 300, to
+bound the lifetime of authenticated keys. Traffic and failed renewal attempts
+cannot extend this deadline. Age starts when the handshake is launched, which
+also bounds in-flight handshakes that loaded a CRL before its replacement.
+Initiators renew at the earlier of half this hard lifetime or the optional
+`rekey_interval_seconds` setting (1-86400 seconds, default 300).
 Existing seven-setting configurations use the default. Initiators also request
 renewal after half of their sending packet budget. Responders keep a bounded
 handshake worker listening while the existing data session remains active.
 A successful handshake replaces the keys and replay state together. A failed
-renewal leaves the current session active until idle expiry or packet exhaustion.
+renewal leaves the current session active only until hard-age expiry, idle
+expiry or packet exhaustion. After hard expiry, data fails closed until a
+fresh authenticated handshake succeeds.
 A quiet active-responder listener timeout restarts the listener immediately.
 
 If a responder exhausts its sending budget first, forwarding in that direction
@@ -143,3 +149,10 @@ certificate rejection and reconnect while the other client keeps forwarding.
 Temporary credentials and namespace processes are removed. The earlier
 [two-VM acceptance](VM_SECURE_ACCEPTANCE_LOG.md) covers the two-peer mode;
 it is not a three-VM acceptance claim. The hub service also passed start, active restart, stop and failed-start cleanup in WSL with one configured peer per instance.
+
+For a live revocation regression, run the namespace lab with `--revoke-active`.
+It gives the verifier a six-second lifetime and the revoked sender a 60-second
+lifetime. The sender keeps transmitting after a revoked CRL is published, so
+the test verifies verifier-side expiry under continuous traffic. The default
+300-second policy bounds old-session authorization after an updated CRL is
+published to that verifier. Immediate revocation still requires explicit stop.
