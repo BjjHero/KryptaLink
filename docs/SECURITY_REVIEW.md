@@ -42,3 +42,11 @@ The HKDF reference is [RFC 5869 section 2.2](https://www.rfc-editor.org/rfc/rfc5
 The original reviewer report is retained as supplied. M9 remains open pending
 verification of remediation, resolution or explicit acceptance of rekey and
 revocation-policy limitations, and specialist protocol/cryptographic review.
+
+## Follow-up report assessment, 2026-12-05
+
+The supplied SECURITY_REVIEW_FOLLOWUP_REPORT.md reviews 2c68067 through code inspection and existing test evidence. Its footer confirms that it did not dynamically execute tests. It resolves several original findings but does not constitute final specialist approval or operator acceptance.
+
+Its stated 300-second bound on existing-session revocation is incorrect. Failed renewal leaves the current protection object installed, and valid traffic refreshes the idle deadline. The configured renewal interval schedules authentication attempts but does not impose a hard lifetime on the old session. A revoked active peer can therefore continue beyond the interval until explicit stop, inactivity or packet exhaustion. The incident-response runbook already requires explicit stop for immediate revocation. A hard maximum authenticated-session lifetime and a live revocation-under-continuous-traffic regression should be considered before accepting a bounded revocation-latency claim.
+
+The report should be corrected and reassessed before release acceptance. Specialist cryptographic/protocol review and explicit operator disposition of the accurate residual risks remain open. Both supplied reports are retained unchanged.
