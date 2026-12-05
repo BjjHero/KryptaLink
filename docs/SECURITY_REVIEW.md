@@ -67,3 +67,24 @@ The verifier-side live regression uses a six-second policy while the revoked
 sender stays active with a 60-second policy, and confirms delivery stops
 within the verifier deadline despite continuous traffic. Independent review
 of this remediation and residual-risk acceptance remain pending.
+
+## Hard-lifetime reassessment received, 2026-12-05
+
+The supplied SECURITY_REVIEW_HARD_LIFETIME_REPORT.md reviewed full commit
+db5f1ed209eae73bfa9b45f5e750c127e5dd25cc on fix/security-review-followup.
+It reports independent WSL execution of all ten CTest groups, five namespace
+integration cases and the actual packet-exhaustion boundary test. The reviewer
+concludes that the continuous-traffic revocation-latency gap is fully resolved.
+This closes that implementation finding at the reviewed checkpoint.
+
+The bound uses the verifier's monotonic clock after an updated CRL reaches
+its configured bundle. Suspend behavior can extend elapsed wall-clock time
+and must be included in operator acceptance. A 300-second policy must not be
+presented as an unconditional wall-clock guarantee across suspend/resume.
+Immediate revocation continues to require explicit stop.
+
+The report retains conditional release readiness. Specialist assessment of
+the cryptographic/protocol composition and explicit operator acceptance of
+residual deployment and availability risks remain outstanding. No acceptance
+has been inferred from receiving the report. The original reports are preserved
+unchanged. M9 remains open.

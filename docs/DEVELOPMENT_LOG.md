@@ -904,3 +904,14 @@ The follow-up branch now enforces optional max_session_age_seconds (2-86400, def
 All ten release and ASan/UBSan CTest groups passed, along with four baseline groups. Deterministic tests exercised continuous bidirectional traffic, exact expiry, delayed handshake installation, invalid future starts and fresh authentication. The live CRL test gave the verifier a six-second limit and the revoked sender 60 seconds, maintaining continuous UDP traffic. Delivery stopped 5.291 seconds after publication in the release run and 5.366 seconds under sanitizers. Renewal failed for the revoked identity, the long-lived sender had not expired, and the other client still forwarded packets. Separate standalone initiator and responder cases each stopped at a three-second policy while their counterpart had 60 seconds. The first simultaneous-expiry harness assertion was refined because one endpoint can correctly close first and cause its peer to fail on UDP closure. Successful active renewal still passed the periodic real-TUN lab. Evidence is retained under docs/evidence/security-review-followup/hard-lifetime.
 
 Bounds apply after an updated CRL is atomically published to a configured verifier and use its monotonic clock. CRL distribution delay is outside that local bound, and immediate containment still requires stopping affected sessions. Independent reassessment and specialist review remain pending. Original review reports and unrelated untracked files were preserved.
+
+### Independent hard-lifetime reassessment received
+
+On 2026-12-05 the owner supplied Claude's report for db5f1ed, concluding that
+the hard-lifetime revocation gap is resolved after reported execution of ten
+CTest groups, five namespace cases and the exhaustion boundary test. The
+reviewed commit matches the remediation branch. Its verdict remains conditional
+on specialist review and operator acceptance. The monotonic-clock bound and
+possible suspend-related wall-clock extension are recorded explicitly.
+This documentation update changes no source behavior and required no new
+application test run. All supplied reports remain unchanged.
