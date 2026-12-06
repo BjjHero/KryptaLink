@@ -315,6 +315,92 @@ It removes these resources and retains logs in a new report directory:
 sudo python3 scripts/test_secure_tun_systemd.py ./build/kryptalink ./build/systemd-report
 ```
 
+## Compromised credentials and revocation
+
+Operators must provision peer certificates with validity of at most 24 hours
+and maintain a renewal procedure. This lifetime is an operational requirement
+and is not enforced by the executable. Chain, expiry and exact pin verification
+always apply. Configure revocation enforcement by adding ``crl=revocations.pem``
+to each peer or hub config. Paths resolve against the config directory.
+The optional bundle must contain only PEM CRLs. OpenSSL validates signatures,
+issuer coverage, revocation status and validity periods for the complete peer
+chain. Missing or invalid CRL material prevents new authentication. Omitting
+the field retains the legacy pin-and-chain policy. check-config validates
+syntax only. Runtime authentication validates the bundle.
+
+On suspected peer-key compromise, immediately stop the affected tunnel at both
+ends. For a hub, stop the hub while removing that peer entry or replacing its
+pin. Restart only with the updated configuration. Stopping destroys existing
+session keys, which otherwise survive until the session ends. Changing a file
+alone does not change an already running process's authorization state.
+
+Generate a replacement private key on its owning peer, issue a fresh
+certificate, verify its fingerprint through a trusted channel, and replace the
+old pin on every counterpart. Retain the 0600 key permissions and root-owned
+configuration directories. An attacker holding the previous key must no longer
+match any configured pin. Protect configuration backups from accidentally
+restoring revoked access. If the CA signing key is compromised, replace the CA,
+all affected certificates and all associated pins before restarting.
+
+Use a dedicated local service account stored in `/etc/passwd` for the packaged
+deployment. The helper resolves its UID using the system account database.
+Sites using network account lookup must account for lookup delays during setup.
+
+## Maintaining CRLs
+
+Generate CRLs through the issuing CA's managed certificate database, for example
+`openssl ca -config ca.conf -revoke compromised-peer.pem` followed by
+`openssl ca -config ca.conf -gencrl -out issuer.crl.pem`. Provide a current
+signed CRL for each issuer required by the verified chain, including intermediate
+CAs when applicable. Concatenate those PEM CRLs into the configured bundle.
+Keep the CA signing key outside the tunnel hosts. Distribute the public bundle
+through an authenticated administrative channel and install it with root
+ownership, service-group read access and no service-user write access.
+
+Replace the bundle atomically before its nextUpdate deadline. A fresh handshake
+loads the current file. Existing sessions are not retroactively invalidated.
+For immediate revocation, stop affected peers or the hub, publish the updated
+bundle and remove or replace compromised pins, then restart with the new policy.
+CRL failures during hub renewal prevent new keys from being installed while the
+existing session can continue only until its hard lifetime, idle expiry,
+packet exhaustion or explicit stop. Automatic OCSP queries and CRL downloads are not implemented.
+
+## Hard authenticated-session lifetime
+
+Both secure modes accept optional `max_session_age_seconds` (2-86400),
+defaulting to 300 seconds even for older configurations and positional CLI
+invocations. The deadline starts before the handshake and is never refreshed
+by traffic. Hub initiators renew before expiry, and an unsuccessful renewal
+cannot preserve keys past that deadline. Standalone secure-tunnel exits with
+a lifetime error and requires operator restart, which also triggers service
+teardown. For unattended continuous operation, use updated hub mode at both
+ends, including one-peer clients. A hard deadline can interrupt traffic when
+renewal fails. Distributing a current revocation bundle is necessary for CRL
+policy to reject subsequent handshakes. Immediate containment still uses stop.
+
+Session deadlines use Linux `CLOCK_BOOTTIME`, a monotonic clock that includes
+suspended time. After resume, an expired session cannot forward new packets;
+the standalone runtime checks the deadline before processing ready descriptors.
+Clock-read failure stops the operation rather than falling back to a clock that
+excludes suspend. DTLS handshake and confirmation deadlines use the same clock,
+with poll waits capped at 100 ms so a quiet socket is checked promptly on resume.
+This does not make a suspended VM run cleanup while it is asleep. Hypervisor
+pause/snapshot rollback is distinct from Linux suspend and is not a tested
+clock guarantee; stop sessions before snapshot restoration or migration.
+
+## Session packet limit
+
+Each sending key is limited to 2^24 encrypted records. A standalone
+`secure-tunnel` exits with an error on exhaustion. Its service does not
+automatically restart. Stop and restart both peers to establish fresh keys,
+or use a one-peer `secure-hub` configuration for managed retry behavior.
+The hub retires an exhausted local session and schedules authentication again.
+Updated hub responders accept renewal handshakes while active. Initiators
+renew every 300 seconds by default and after half their sending packet budget.
+Responder-first exhaustion can pause delivery until the next successful
+scheduled renewal. Both endpoints must use updated hub mode. Key cutover can
+drop in-flight packets. See MULTI_CLIENT.md for the configurable interval.
+
 ## Drop categories and counters
 
 The runtime distinguishes oversized or invalid local packets from malformed,

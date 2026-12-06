@@ -60,11 +60,38 @@ peer=initiator,192.168.56.101,51821,51820,11,10.77.0.1,HUB_PIN
 ```
 
 Use the same idle timeout at both ends (1-86400 seconds). An idle session is
-re-authenticated automatically; failed handshakes retry after one second.
-If an active peer restarts unexpectedly, its counterpart may need to reach
-its idle deadline before accepting the new session. This is a bounded
-reconnect policy, not seamless session resumption. Stop requests cancel pending
-handshakes in approximately 100 ms plus scheduling/cryptographic work.
+re-authenticated automatically; failed handshakes use per-peer exponential backoff starting at one second, doubling to a 60-second cap, with up to one second of jitter inside that cap. Successful authentication resets the backoff.
+
+Set optional `max_session_age_seconds` to 2-86400 seconds, default 300, to
+bound the lifetime of authenticated keys. Traffic and failed renewal attempts
+cannot extend this deadline. Age starts when the handshake is launched, which
+also bounds in-flight handshakes that loaded a CRL before its replacement.
+Initiators renew at the earlier of half this hard lifetime or the optional
+`rekey_interval_seconds` setting (1-86400 seconds, default 300).
+Existing seven-setting configurations use the default. Initiators also request
+renewal after half of their sending packet budget. Responders keep a bounded
+handshake worker listening while the existing data session remains active.
+A successful handshake replaces the keys and replay state together. A failed
+renewal leaves the current session active only until hard-age expiry, idle
+expiry or packet exhaustion. After hard expiry, data fails closed until a
+fresh authenticated handshake succeeds.
+A quiet active-responder listener timeout restarts the listener immediately.
+
+If a responder exhausts its sending budget first, forwarding in that direction
+pauses until the initiator's next scheduled successful renewal. Choose the
+interval for the expected traffic rate. Both endpoints must run the updated
+secure-hub mode, including one-peer clients. The standalone secure-tunnel mode
+retains explicit operator restart behavior. In-flight packets can be dropped
+during key cutover because old keys are retired immediately. Stop requests
+cancel pending handshakes at approximately 100-ms poll intervals.
+
+Set optional `crl=revocations.pem` to enforce signed, current CRLs for every
+issuer in the peer chain. Relative paths resolve against the configuration
+directory. The current bundle is loaded for each handshake, including renewal.
+Missing, malformed, revoked, expired or unverifiable CRL material prevents new
+authentication. Use the same CRL policy on clients and hub. Immediate revocation
+also requires stopping affected active sessions. See the CRL maintenance and
+incident-response procedures in TUNNEL.md.
 
 ## Foreground or systemd operation
 
@@ -122,3 +149,30 @@ certificate rejection and reconnect while the other client keeps forwarding.
 Temporary credentials and namespace processes are removed. The earlier
 [two-VM acceptance](VM_SECURE_ACCEPTANCE_LOG.md) covers the two-peer mode;
 it is not a three-VM acceptance claim. The hub service also passed start, active restart, stop and failed-start cleanup in WSL with one configured peer per instance.
+
+The later [three-VM acceptance](VM_HUB_ACCEPTANCE_LOG.md) at 0999902 covers
+two concurrent clients, maximum-MTU traffic, repeated renewal, independent
+client stop/reconnect, wrong-hub-pin rejection and service cleanup. Renewal
+samples observed 0.4–0.8% loss and recovered handshake failures. Both healthy
+directions remained lossless in the client-stop and wrong-pin isolation samples.
+
+For a live revocation regression, run the namespace lab with `--revoke-active`.
+It gives the verifier a six-second lifetime and the revoked sender a 60-second
+lifetime. The sender keeps transmitting after a revoked CRL is published, so
+the test verifies verifier-side expiry under continuous traffic. The default
+300-second policy bounds old-session authorization after an updated CRL is
+published to that verifier. Immediate revocation still requires explicit stop.
+
+Hub deadlines, idle expiry, retry and renewal scheduling use suspend-aware
+Linux `CLOCK_BOOTTIME`. An expired pre-suspend session is rejected on the next
+data operation after resume, and fresh authentication is required. A clock-read
+failure aborts the hub. Hypervisor pause or snapshot rollback is outside this
+Linux-suspend guarantee.
+
+For a controlled suspend regression, add `--suspend-shim
+./build/libkryptalink_test_suspend_clock.so` to `--revoke-active` or
+`--standalone-lifetime` (with either `--lifetime-role`). The test-only preload
+helper advances only the selected process's boot clock by 60 seconds. Other
+processes and host clocks are unchanged. The helper is built only for tests and
+is never installed. This simulation plus the native clock-selection unit test
+does not claim a physical suspend/resume test.

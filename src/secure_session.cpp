@@ -1,4 +1,5 @@
 #include "secure_session.hpp"
+#include "session_clock.hpp"
 
 #include <arpa/inet.h>
 #include <poll.h>
@@ -9,6 +10,7 @@
 #include <openssl/err.h>
 #include <openssl/kdf.h>
 #include <openssl/ssl.h>
+#include <openssl/pem.h>
 
 #include <algorithm>
 #include <array>
@@ -48,7 +50,7 @@ SessionKey::~SessionKey()
 namespace
 {
 using Bytes = CertificateFingerprint;
-using Clock = std::chrono::steady_clock;
+using Clock = SessionClock;
 using namespace std::chrono_literals;
 
 template <typename T, auto Free>
@@ -91,6 +93,57 @@ void checkSystem(int result, const char *operation)
     }
 }
 
+[[noreturn]] void failSsl(const char *operation, int ssl_error, int system_error)
+{
+    // SSL_ERROR_SYSCALL can leave the OpenSSL queue empty. Preserve errno
+    // captured immediately after the failed I/O rather than hiding its cause.
+    const auto library_error = ERR_peek_last_error();
+    std::string detail(operation);
+    if (ssl_error == SSL_ERROR_SYSCALL)
+    {
+        detail += " (SSL_ERROR_SYSCALL, errno=" + std::to_string(system_error) + ")";
+        if (system_error != 0 && library_error == 0)
+            throw std::system_error(system_error, std::generic_category(), detail);
+    }
+    else if (ssl_error == SSL_ERROR_ZERO_RETURN)
+        detail += " (SSL_ERROR_ZERO_RETURN)";
+    else
+        detail += " (SSL_get_error=" + std::to_string(ssl_error) + ")";
+    if (library_error != 0)
+    {
+        std::array<char, 256> message{};
+        ERR_error_string_n(library_error, message.data(), message.size());
+        detail += ": ";
+        detail += message.data();
+    }
+    throw std::runtime_error(detail);
+}
+
+void freeCrlInfo(STACK_OF(X509_INFO) *info)
+{
+    sk_X509_INFO_pop_free(info, X509_INFO_free);
+}
+
+void configureRevocation(SSL_CTX *context, const char *path)
+{
+    if (path == nullptr) return;
+    OpenSslPtr<BIO, BIO_free> input{BIO_new_file(path, "r"), BIO_free};
+    require(input != nullptr, "open configured CRL file");
+    const auto rejectPassword = [](char *, int, int, void *) { return 0; };
+    OpenSslPtr<STACK_OF(X509_INFO), freeCrlInfo> entries{
+        PEM_X509_INFO_read_bio(input.get(), nullptr, rejectPassword, nullptr), freeCrlInfo};
+    require(entries != nullptr && sk_X509_INFO_num(entries.get()) > 0, "parse configured CRL bundle");
+    for (int index = 0; index < sk_X509_INFO_num(entries.get()); ++index)
+    {
+        const auto *entry = sk_X509_INFO_value(entries.get(), index);
+        require(entry->crl != nullptr && entry->x509 == nullptr && entry->x_pkey == nullptr,
+                "CRL bundle must contain only PEM CRLs");
+        require(X509_STORE_add_crl(SSL_CTX_get_cert_store(context), entry->crl) == 1, "load configured CRL");
+    }
+    require(X509_VERIFY_PARAM_set_flags(SSL_CTX_get0_param(context),
+                X509_V_FLAG_CRL_CHECK | X509_V_FLAG_CRL_CHECK_ALL) == 1, "enable chain CRL checks");
+}
+
 Peer makePeer(const SessionSocket &local, const sockaddr_in &remote, const SessionCredentials &config,
               const char *ca_file, bool responder)
 {
@@ -111,6 +164,7 @@ Peer makePeer(const SessionSocket &local, const sockaddr_in &remote, const Sessi
 
     require(SSL_CTX_load_verify_locations(context.get(), ca_file, nullptr) == 1,
             "load lab CA");
+    configureRevocation(context.get(), config.crl_file);
     require(SSL_CTX_use_certificate_chain_file(context.get(), config.certificate) == 1,
             "load peer certificate");
     require(SSL_CTX_use_PrivateKey_file(context.get(), config.private_key, SSL_FILETYPE_PEM) == 1 &&
@@ -148,21 +202,24 @@ Peer makePeer(const SessionSocket &local, const sockaddr_in &remote, const Sessi
 void advance(Peer &peer)
 {
     ERR_clear_error();
+    errno = 0;
     const int result = SSL_do_handshake(peer.ssl.get());
+    const int system_error = errno;
     if (result == 1)
     {
         peer.finished = true;
         return;
     }
     const int error = SSL_get_error(peer.ssl.get(), result);
-    require(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE, "DTLS handshake failed");
+    if (error != SSL_ERROR_WANT_READ && error != SSL_ERROR_WANT_WRITE)
+        failSsl("DTLS handshake failed", error, system_error);
     peer.events = error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT;
 }
 
 std::chrono::milliseconds nextWait(SSL *ssl, Clock::time_point deadline)
 {
     const auto remaining = deadline - Clock::now();
-    require(remaining > Clock::duration::zero(), "DTLS operation timed out");
+    if (remaining <= Clock::duration::zero()) throw SessionTimeout("DTLS operation timed out");
     auto wait = std::chrono::ceil<std::chrono::milliseconds>(remaining);
     timeval timer{};
     if (DTLSv1_get_timeout(ssl, &timer) == 1)
@@ -179,13 +236,14 @@ void waitForPeer(SSL *ssl, int fd, short events, Clock::time_point deadline,
 {
     require(!cancel || !cancel(), "DTLS session cancelled");
     pollfd socket{fd, events, 0};
-    const auto wait = cancel ? std::min(nextWait(ssl, deadline), 100ms) : nextWait(ssl, deadline);
+    const auto wait = std::min(nextWait(ssl, deadline), 100ms);
     const int ready = ::poll(&socket, 1, static_cast<int>(wait.count()));
     if (ready < 0 && errno == EINTR)
     {
         return;
     }
     checkSystem(ready, "poll");
+    if (Clock::now() >= deadline) throw SessionTimeout("DTLS operation timed out");
     ERR_clear_error();
     require(DTLSv1_handle_timeout(ssl) >= 0, "DTLS retransmission failed");
 }
@@ -251,21 +309,23 @@ void exchangeProof(SSL *ssl, int fd, SessionKey &proof, bool write, Clock::time_
 {
     while (true)
     {
-        require(Clock::now() < deadline, "DTLS confirmation timed out");
+        if (Clock::now() >= deadline) throw SessionTimeout("DTLS confirmation timed out");
         require(!cancel || !cancel(), "DTLS session cancelled");
         ERR_clear_error();
         std::size_t transferred{};
+        errno = 0;
         const int result = write
             ? SSL_write_ex(ssl, proof.bytes.data(), proof.bytes.size(), &transferred)
             : SSL_read_ex(ssl, proof.bytes.data(), proof.bytes.size(), &transferred);
+        const int system_error = errno;
         if (result == 1)
         {
             require(transferred == proof.bytes.size(), "invalid DTLS confirmation length");
             return;
         }
         const int error = SSL_get_error(ssl, result);
-        require(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE,
-                "DTLS confirmation failed");
+        if (error != SSL_ERROR_WANT_READ && error != SSL_ERROR_WANT_WRITE)
+            failSsl("DTLS confirmation failed", error, system_error);
         waitForPeer(ssl, fd, error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT, deadline, cancel);
     }
 }
@@ -338,7 +398,7 @@ SessionKeys establishSession(SessionSocket local, const sockaddr_in &remote,
     while (!peer.finished)
     {
         waitForPeer(peer.ssl.get(), local.socket.get(), peer.events, deadline, cancel);
-        require(Clock::now() < deadline, "DTLS handshake timed out");
+        if (Clock::now() >= deadline) throw SessionTimeout("DTLS handshake timed out");
         advance(peer);
     }
     verifyPeer(peer);

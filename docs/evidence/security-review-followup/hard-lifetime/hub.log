@@ -1,0 +1,15 @@
+{"event":"hub_started","peers":2}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_handshake_failed","peer":1,"detail":"DTLS handshake failed: error:0A000086:SSL routines::certificate verify failed"}
+{"event":"peer_expired","peer":1}
+{"event":"peer_handshake_failed","peer":1,"detail":"DTLS handshake failed: error:0A000086:SSL routines::certificate verify failed"}
+{"event":"peer_expired","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_handshake_failed","peer":1,"detail":"DTLS handshake failed: error:0A000086:SSL routines::certificate verify failed"}
+{"event":"peer_expired","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"hub_stopped","sent":4,"delivered":569,"dropped":635}

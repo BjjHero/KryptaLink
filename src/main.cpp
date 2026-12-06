@@ -2,6 +2,7 @@
 #include "tunnel_runtime.hpp"
 #include "udp_transport.hpp"
 #include "vpn_frame.hpp"
+#include "session_clock.hpp"
 
 #ifdef KRYPTALINK_ENABLE_DATA_PLANE
 #include "encrypted_data.hpp"
@@ -192,7 +193,8 @@ std::string jsonString(std::string_view value)
     return result;
 }
 
-void forwardTunnel(kryptalink::TunnelRuntime &runtime, bool json = false)
+void forwardTunnel(kryptalink::TunnelRuntime &runtime, bool json = false,
+                   kryptalink::SessionClock::time_point deadline = kryptalink::SessionClock::time_point::max())
 {
     runtime.run(
         [json](const kryptalink::TunnelDiagnostic &diagnostic) {
@@ -207,7 +209,10 @@ void forwardTunnel(kryptalink::TunnelRuntime &runtime, bool json = false)
                       << kryptalink::tunnelDropReasonName(diagnostic.reason)
                       << ": " << diagnostic.detail << '\n';
         },
-        [] { return g_stop_requested != 0; });
+        [deadline] {
+            return g_stop_requested != 0 ||
+                (deadline != kryptalink::SessionClock::time_point::max() && kryptalink::SessionClock::now() >= deadline);
+        });
 
     const kryptalink::TunnelStats stats = runtime.stats();
     if (json)
@@ -279,11 +284,13 @@ struct SecureOptions
     std::string certificate;
     std::string key;
     kryptalink::CertificateFingerprint pin;
+    std::string crl;
+    std::chrono::seconds max_session_age;
 };
 
-constexpr std::array<std::string_view, 11> kSecureFields{
+constexpr std::array<std::string_view, 13> kSecureFields{
     "role", "tun_name", "local_ip", "peer_ip", "control_port", "data_port",
-    "session_id", "ca", "certificate", "private_key", "peer_pin",
+    "session_id", "ca", "certificate", "private_key", "peer_pin", "crl", "max_session_age_seconds",
 };
 using SecureFields = std::array<std::string, kSecureFields.size()>;
 
@@ -346,7 +353,7 @@ SecureFields readSecureFields(const std::filesystem::path &path)
     }
     for (std::size_t index = 0; index < fields.size(); ++index)
     {
-        if (fields[index].empty())
+        if (index < 11 && fields[index].empty())
         {
             throw std::invalid_argument("missing config field: " + std::string(kSecureFields[index]));
         }
@@ -355,6 +362,7 @@ SecureFields readSecureFields(const std::filesystem::path &path)
     {
         fields[index] = (path.parent_path() / fields[index]).lexically_normal().string();
     }
+    if (!fields[11].empty()) fields[11] = (path.parent_path() / fields[11]).lexically_normal().string();
     return fields;
 }
 
@@ -370,6 +378,9 @@ SecureOptions parseSecureOptions(const SecureFields &fields)
     const auto control_port = parseUnsigned<std::uint16_t>(fields[4].c_str(), "control port");
     const auto data_port = parseUnsigned<std::uint16_t>(fields[5].c_str(), "data port");
     const auto session_id = parseUnsigned<std::uint64_t>(fields[6].c_str(), "session ID");
+    const auto max_age = fields[12].empty() ? 300U : parseUnsigned<unsigned>(fields[12].c_str(), "maximum session age");
+    if (max_age < 2 || max_age > 86400)
+        throw std::invalid_argument("max session age must be 2-86400 seconds");
     if (control_port == 0 || data_port == 0 || control_port == data_port || session_id == 0)
     {
         throw std::invalid_argument("secure tunnel requires different nonzero ports and a nonzero session ID");
@@ -378,20 +389,21 @@ SecureOptions parseSecureOptions(const SecureFields &fields)
     static_cast<void>(sessionAddress(fields[2].c_str(), control_port));
     static_cast<void>(sessionAddress(fields[3].c_str(), control_port));
     return {role, fields[1], fields[2], fields[3], control_port, data_port, session_id,
-            fields[7], fields[8], fields[9], parseFingerprint(fields[10])};
+            fields[7], fields[8], fields[9], parseFingerprint(fields[10]), fields[11], std::chrono::seconds(max_age)};
 }
 
 void runSecureTunnel(const SecureOptions &options, bool json = false)
 {
     using namespace kryptalink;
     const SessionCredentials credentials{options.certificate.c_str(), options.key.c_str(),
-                                         options.pin};
+                                         options.pin, options.crl.empty() ? nullptr : options.crl.c_str()};
     auto control = bindSessionSocket(sessionAddress(options.local_ip.c_str(), options.control_port));
     const auto remote = sessionAddress(options.peer_ip.c_str(), options.control_port);
     UdpTransport transport(options.data_port, options.local_ip);
     transport.connectPeer(options.peer_ip, options.data_port);
 
     installSignalHandlers();
+    const auto session_deadline = SessionClock::now() + options.max_session_age;
     EncryptedData protection(options.session_id,
                              establishSession(std::move(control), remote, credentials,
                                               options.ca.c_str(), options.role,
@@ -400,6 +412,8 @@ void runSecureTunnel(const SecureOptions &options, bool json = false)
     {
         return;
     }
+    if (SessionClock::now() >= session_deadline)
+        throw std::runtime_error("authenticated session lifetime exhausted; restart both peers");
 
     TunDevice tun(options.tun_name);
     tun.create();
@@ -410,13 +424,17 @@ void runSecureTunnel(const SecureOptions &options, bool json = false)
                   << ",\"data_port\":" << options.data_port
                   << ",\"session_id\":" << jsonString(std::to_string(options.session_id))
                   << ",\"mtu\":" << protection.plaintextLimit() << '}' << std::endl;
-        forwardTunnel(runtime, true);
+        forwardTunnel(runtime, true, session_deadline);
+        if (SessionClock::now() >= session_deadline)
+            throw std::runtime_error("authenticated session lifetime exhausted; restart both peers");
         return;
     }
     std::cout << "Secure tunnel authenticated: interface=" << tun.name()
               << " data-port=" << options.data_port << " session=" << options.session_id
               << " mtu=" << protection.plaintextLimit() << std::endl;
-    forwardTunnel(runtime);
+    forwardTunnel(runtime, false, session_deadline);
+    if (SessionClock::now() >= session_deadline)
+        throw std::runtime_error("authenticated session lifetime exhausted; restart both peers");
 }
 #endif
 } // namespace
@@ -506,7 +524,7 @@ int main(int argc, char *argv[])
                 return EXIT_FAILURE;
             }
             SecureFields fields;
-            for (std::size_t index = 0; index < fields.size(); ++index)
+            for (std::size_t index = 0; index < 11; ++index)
             {
                 fields[index] = argv[index + 2];
             }

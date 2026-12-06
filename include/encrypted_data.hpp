@@ -26,6 +26,10 @@ public:
     }
 
     [[nodiscard]] std::vector<std::uint8_t> seal(std::span<const std::uint8_t> plaintext) override;
+    [[nodiscard]] bool rekeyRecommended() const noexcept
+    {
+        return m_next_sequence > kDataPacketLimit / 2;
+    }
 
     // Invalid peer input returns nullopt. Local cryptographic failures throw.
     [[nodiscard]] std::optional<std::vector<std::uint8_t>>

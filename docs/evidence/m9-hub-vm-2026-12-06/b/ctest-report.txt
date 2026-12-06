@@ -1,0 +1,28 @@
+Internal ctest changing into directory: /home/userb/kryptalink-hub-0999902/build
+Test project /home/userb/kryptalink-hub-0999902/build
+      Start  1: session_clock
+ 1/11 Test  #1: session_clock ....................   Passed    0.01 sec
+      Start  2: certificate_revocation
+ 2/11 Test  #2: certificate_revocation ...........   Passed    2.86 sec
+      Start  3: handshake_backoff
+ 3/11 Test  #3: handshake_backoff ................   Passed    0.01 sec
+      Start  4: peer_router
+ 4/11 Test  #4: peer_router ......................   Passed    0.02 sec
+      Start  5: hub_config
+ 5/11 Test  #5: hub_config .......................   Passed    0.40 sec
+      Start  6: encrypted_data
+ 6/11 Test  #6: encrypted_data ...................   Passed    0.02 sec
+      Start  7: secure_config
+ 7/11 Test  #7: secure_config ....................   Passed    0.23 sec
+      Start  8: system_primitives
+ 8/11 Test  #8: system_primitives ................   Passed    0.03 sec
+      Start  9: vpn_frames
+ 9/11 Test  #9: vpn_frames .......................   Passed    0.01 sec
+      Start 10: udp_transport
+10/11 Test #10: udp_transport ....................   Passed    0.04 sec
+      Start 11: tunnel_runtime
+11/11 Test #11: tunnel_runtime ...................   Passed    0.02 sec
+
+100% tests passed, 0 tests failed out of 11
+
+Total Test time (real) =   3.67 sec

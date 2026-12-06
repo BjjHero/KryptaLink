@@ -7,10 +7,16 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <stdexcept>
 #include <string_view>
 
 namespace kryptalink
 {
+class SessionTimeout : public std::runtime_error
+{
+public:
+    using std::runtime_error::runtime_error;
+};
 using CertificateFingerprint = std::array<unsigned char, 32>;
 
 enum class SessionRole
@@ -24,6 +30,7 @@ struct SessionCredentials
     const char *certificate;
     const char *private_key;
     CertificateFingerprint expected_peer;
+    const char *crl_file{nullptr};
 };
 
 struct SessionSocket

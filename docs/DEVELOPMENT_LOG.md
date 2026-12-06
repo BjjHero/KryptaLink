@@ -876,3 +876,162 @@ Both VMs booted kernel 6.8.0-151-generic and passed six CTest groups each. Their
 ### M9 post-cleanup scans
 
 On 2026-12-03, both VM inventories passed the Canonical USN OCI evaluation with 1,730 false definitions and zero applicable patch notices, errors or unknowns after the owner removed old kernel images, modules and headers. WSL also had zero applicable patch notices. The running VM kernels remain 6.8.0-151 and package audits are clean. Summaries are committed under docs/evidence/m9-2026-12-03/post-cleanup. Independent protocol/security review remains pending.
+
+### Security review follow-up
+
+On branch fix/security-review-followup, handshake retry delays now double per peer from one second to a 60-second cap, with jitter and reset on successful authentication. Nine GCC release CTest groups passed. The opt-in encrypted-record exhaustion test exercised all 2^24 allowed packets, rejected two subsequent sends, and verified that fresh keys restart sequence allocation at one. The three-node real-TUN lab passed maximum-MTU traffic, idle expiry, certificate isolation and reconnect. Continuous client B traffic remained lossless during client A's failed authentication and reconnect. Evidence is retained locally under cmake-build-m9-release/review-backoff-lab-2. An earlier lab attempt allowed B to expire while waiting for A, so the harness now maintains B traffic during that isolation check.
+
+The operator runbook now documents compromised peer/CA response, operational certificate lifetime policy and standalone packet-limit shutdown. CRL/OCSP checking and coordinated rekey while a counterpart remains active remain open. The supplied Claude report was inspected and left unchanged. Its replay-slot, HKDF salt, whitespace and automatic-rekey claims were assessed in docs/SECURITY_REVIEW.md. Specialist review and explicit disposition of remaining limitations are still required before closing M9.
+
+### Active-session renewal remediation
+
+The security follow-up branch now keeps responder handshake listeners available during active data sessions. Initiators renew every 300 seconds by default, configurable through optional rekey_interval_seconds (1-86400), and request renewal after half their sending packet budget. Existing seven-setting hub configurations retain compatibility through the default. Quiet active-responder listener timeouts reopen the listener without authentication-failure backoff. Authentication failures retain bounded backoff and preserve the existing data keys while valid.
+
+Nine release and ASan/UBSan CTest groups passed. An additional active-replacement regression verified old-key rejection, fresh replay state and preservation of another peer's session in both builds. The real-TUN periodic-renewal labs passed with no idle expiry. The release and sanitizer two-second renewal runs each delivered 80/80 pings. A 12-second interval run crossed quiet-listener timeouts and delivered 300/300 pings, with repeated fresh authentication. Public evidence is retained under docs/evidence/security-review-followup/rekey. The normal three-node expiry, hostile-certificate and reconnect regression also passed. The actual 2^24 exhaustion test passed again and verified the half-budget renewal signal.
+
+Automatic renewal requires updated secure-hub mode at both endpoints, including one-peer clients. Standalone secure-tunnel still requires explicit restart. Responder-first exhaustion can pause that direction until the next successful scheduled renewal, and immediate old-key retirement can drop in-flight packets at cutover. Revocation enforcement policy and specialist review remain open M9 requirements.
+
+### CRL enforcement remediation
+
+Optional crl configuration now loads PEM CRL-only bundles into the peer verification store and enables OpenSSL CRL_CHECK plus CRL_CHECK_ALL for the verified chain. Both secure-tunnel config files and secure-hub configs resolve the bundle relative to their own directory. Legacy configs and positional arguments retain existing behavior. The session API and probe also accept an optional CRL path. Every handshake loads the current bundle, including hub renewal. Invalid CRL files cannot extend the CA trust store or prompt for passwords. Existing sessions require explicit stop for immediate revocation. Operators manage CRL issuance, authenticated distribution and timely renewal.
+
+The release suite passed all ten CTest groups. Thirteen real mutual-DTLS cases verified valid/legacy peers, missing and malformed files, CA/mixed bundles, password-protected key input, expired/future CRLs, bad signatures, unrelated issuers and revoked peers with matching pins. Public results are retained under docs/evidence/security-review-followup/crl/validation.txt. A CRL-enabled real-TUN release lab passed concurrent clients, maximum-MTU traffic, expiry, certificate isolation and reconnect. The sanitizer lab passed repeated active-session renewal with CRLs. The final ASan/UBSan run also passed all ten CTest groups. CI now enables the probe and revocation tests in secure builds. No privileged VM test was performed for these changes.
+
+### Hard authenticated-session lifetime, 2026-12-05
+
+The follow-up branch now enforces optional max_session_age_seconds (2-86400, default 300) in both secure modes. The hub has an immutable per-session deadline based on handshake start, independent of idle activity and retry failures. Using handshake start also bounds validation that was already in flight when a CRL file was replaced. Initiators schedule renewal at the earlier of their configured interval or half the hard lifetime. Delayed results past the hard age cannot reactivate data forwarding. Standalone secure-tunnel exits with a lifetime error and service cleanup rather than retaining old keys indefinitely. Existing positional calls use the same 300-second default. Unattended use should run updated hub mode, including one-peer clients.
+
+All ten release and ASan/UBSan CTest groups passed, along with four baseline groups. Deterministic tests exercised continuous bidirectional traffic, exact expiry, delayed handshake installation, invalid future starts and fresh authentication. The live CRL test gave the verifier a six-second limit and the revoked sender 60 seconds, maintaining continuous UDP traffic. Delivery stopped 5.291 seconds after publication in the release run and 5.366 seconds under sanitizers. Renewal failed for the revoked identity, the long-lived sender had not expired, and the other client still forwarded packets. Separate standalone initiator and responder cases each stopped at a three-second policy while their counterpart had 60 seconds. The first simultaneous-expiry harness assertion was refined because one endpoint can correctly close first and cause its peer to fail on UDP closure. Successful active renewal still passed the periodic real-TUN lab. Evidence is retained under docs/evidence/security-review-followup/hard-lifetime.
+
+Bounds apply after an updated CRL is atomically published to a configured verifier and use its monotonic clock. CRL distribution delay is outside that local bound, and immediate containment still requires stopping affected sessions. Independent reassessment and specialist review remain pending. Original review reports and unrelated untracked files were preserved.
+
+### Independent hard-lifetime reassessment received
+
+On 2026-12-05 the owner supplied Claude's report for db5f1ed, concluding that
+the hard-lifetime revocation gap is resolved after reported execution of ten
+CTest groups, five namespace cases and the exhaustion boundary test. The
+reviewed commit matches the remediation branch. Its verdict remains conditional
+on specialist review and operator acceptance. The monotonic-clock bound and
+possible suspend-related wall-clock extension are recorded explicitly.
+This documentation update changes no source behavior and required no new
+application test run. All supplied reports remain unchanged.
+
+### Suspend-aware session expiry, 2026-12-06
+
+On fix/security-review-followup, session and DTLS deadlines now use a shared
+Linux CLOCK_BOOTTIME adapter. Hub idle, renewal and retry scheduling use that
+clock too. Linux suspended time therefore counts toward hard key age. Clock
+read failure aborts instead of selecting a weaker fallback. DTLS waits are
+capped at 100 ms, and the existing packet-path checks reject expired keys
+after waking. The protocol and key derivation are unchanged.
+
+Eleven release and eleven ASan/UBSan CTest groups passed, as did all five
+baseline groups. New clock tests verify native selection/conversion, a
+one-hour simulated advance and fail-closed error handling. A test-only
+preload helper advances CLOCK_BOOTTIME by 60 seconds in one selected process,
+without changing host clocks or suspending the host. The three-node real-TUN
+revocation lab delivered 48 datagrams before the advance and none after the
+simulated resume; the verifier retired the revoked session, rejected renewed
+authentication and recovered the other client's connectivity. Standalone
+initiator and responder each exited with the expected lifetime error about
+0.10 seconds after resume while traffic was active. Normal CRL-enabled
+periodic renewal also passed. Public evidence is retained under
+docs/evidence/security-review-followup/suspend; full local reports remain
+under cmake-build-m9-release/suspend-*-report.
+
+Physical suspend/resume, hypervisor pause and snapshot rollback are not
+claimed as tested. VM C and the three-VM hub test were deferred at the owner's
+request. No new privileged VM test was performed. M9 remains open for final
+specialist review and explicit residual-risk disposition. README styling,
+M4 evidence, original reviewer reports and unrelated untracked files remain
+unchanged. This entry accompanies the scoped suspend-expiry commit.
+
+### Three-VM hub preparation, 2026-12-06
+
+The owner prepared VM C from A with a new MAC, hostname, machine ID and SSH
+host keys, then approved the three-VM deployment test. Readiness checks found
+three distinct machine IDs, working SSH/TUN/build dependencies and no loaded
+KryptaLink services. Checkpoint 0999902 was transferred from a tracked Git
+archive, excluding unrelated untracked files. All three GCC release builds
+passed eleven CTest groups and produced byte-identical product binaries.
+
+Added bounded console runner test_secure_hub_vm.py and unprivileged credential
+helper prepare_secure_hub_vm.py. Each VM generated its own private key; only
+public material was relayed. Full-chain CRLs, certificate/key matches, pins
+and generated configurations validated on all three. The disposable issuer
+key was removed after signing. The runner prepares fixed traffic, renewal,
+client-stop/reconnect, wrong-pin rejection, restoration and cleanup phases.
+No general-purpose root command channel is provided.
+
+The privileged phases await the owner's sudo console launch because each VM
+requires a password. Detailed settings and actual preparation results are in
+docs/VM_HUB_ACCEPTANCE_LOG.md. No deployment pass is claimed yet. The original
+M4/M7 evidence and unrelated untracked files were preserved. No GitHub push
+was performed. This entry accompanies the scoped VM-test preparation commit.
+
+### Three-VM hub acceptance completed, 2026-12-06
+
+After the owner launched all three sudo console runners, the fixed coordinator
+flags completed every phase of the approved lab. Product checkpoint 0999902
+and runner checkpoint cacd25c were used. A was the hub at 192.168.56.101;
+B and C were clients at .102 and .103 with distinct certificates, session IDs,
+port pairs and tunnel addresses. All services ran under dedicated non-root
+UIDs with empty capability sets and NoNewPrivs=1 in the packaged sandbox.
+
+All four initial directions passed 10/10 ordinary and 1/1 maximum-MTU pings.
+The renewal samples received 249/250 (A to C), 248/250 (B to A) and 249/250
+(C to A). Over the complete coordinated run the hub logged 14 authentications
+for B and 19 for C, matching each client. Four generic DTLS handshake failures
+(one on B, three on C) recovered; no hard/idle expiry event was logged. Their
+precise cause was not diagnosed, and the observed loss/retries are recorded as
+availability evidence. No zero-loss renewal claim is made.
+
+Stopping B left A/C traffic lossless at 120/120 each. B reconnected and passed
+10/10 plus the MTU sample. An intentionally wrong hub pin on B produced the
+explicit fingerprint-mismatch error, no authentication and zero sent/delivered
+records for that invocation. A/C again received 120/120 each. Restoring the
+correct pin recovered B with another lossless ordinary/MTU sample.
+
+Every runner reported PASS. Final SSH checks confirmed units not-found, no
+kl9vm0 or test UDP sockets, and removal of temporary accounts and /opt copies.
+Original disposable peer keys were deleted on each VM after public evidence
+collection; the CA signing key had already been removed. Source/builds,
+public certificates and reports remain. M4 and M7 evidence was preserved.
+
+Public results are retained in docs/evidence/m9-hub-vm-2026-12-06, with a
+machine-readable summary. README status/capabilities now reflect actual hub
+VM verification while preserving its ASCII architecture and milestone list.
+Roadmap, release checks and security-review status were updated. M9 remains
+open for final specialist review and explicit residual-risk disposition;
+approving this test did not accept release risks. No GitHub push was performed.
+This entry accompanies the scoped acceptance-evidence commit.
+
+### PR checks and actionable diagnostic review, 2026-12-06
+
+Read-only GitHub checks found PR #1 open as a draft at 6228920. All five jobs
+passed: GCC/Clang baseline and secure builds plus sanitizers/fuzzing. No review
+comment, PR edit, push or merge was performed.
+
+Investigating the generic DTLS errors found a concrete diagnostic gap. A real
+unprivileged loopback test against a closed UDP port reproduced only "DTLS
+handshake failed" on the previous binary. The new session_io regression failed
+there as expected. The implementation now preserves errno immediately after
+SSL I/O and reports SSL_ERROR_SYSCALL with the socket code, instead of relying
+solely on the OpenSSL error queue. Confirmation failures use the same diagnostic
+path. Existing OpenSSL details and timeout classifications are retained; key,
+verification, retry and wire-protocol behavior are unchanged.
+
+All twelve release and ASan/UBSan CTest groups passed after the final source
+edit. The regression verifies ECONNREFUSED for a closed peer and bounded timeout
+for a bound, silent peer. A CRL-enabled real-TUN namespace lab with ten-second
+renewal passed 250/250 pings and three authentication events per client without
+handshake failures. Public results and the prior-head CI snapshot are retained
+under docs/evidence/security-review-followup/session-io. No new privileged VM
+test was run, and no diagnosis of the four historical VM errors is claimed.
+
+Prepared docs/FINAL_REVIEW_PROMPT.md and docs/RELEASE_ACCEPTANCE.md so a reviewer
+can assess the final checkpoint and the operator can explicitly decide on the
+actual residual risks. All approval/acceptance fields remain pending. This
+follow-up is not an independent specialist security verdict. M9 remains open.
+Original reports, M4 evidence, README styling and unrelated untracked files
+were preserved. This entry accompanies the scoped diagnostic-review commit.

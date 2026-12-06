@@ -8,7 +8,10 @@ through TUN interfaces and carries IPv4 packets over UDP.
 with mutual DTLS 1.2,
 encrypts packets with AES-256-GCM, and rejects replays. It passed bidirectional
 traffic and rejection tests through real TUN devices in isolated WSL network
-namespaces. The encrypted two-peer service also passed on two Ubuntu VMs. The static hub passed a three-node namespace lab with two concurrent clients.
+namespaces. The encrypted two-peer service also passed on two Ubuntu VMs.
+The static hub passed both a three-node namespace lab and a three-VM deployment
+with two concurrent clients, renewal, reconnect and certificate-pin rejection.
+Continuous renewal samples on the VMs observed 0.4–0.8% packet loss.
 
 ---
 
@@ -62,6 +65,8 @@ The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
 - AES-256-GCM packet protection and a 64-packet replay window
 - Peer configuration files, a `check-config` command, and optional JSON logs
 - Packaged TUN setup and teardown, with capability-free service operation
+- Static multi-client sessions, automatic hub renewal and suspend-aware key expiry
+- Optional complete-chain CRL enforcement during authentication
 - Automated CTest coverage and a real-TUN namespace test
 
 ---
@@ -77,9 +82,9 @@ The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
 - [x] M6 · Encrypted data plane and replay protection, verified in Linux namespaces
 - [x] M7 · Configuration and operations, with packaged least-privilege setup verified in Linux namespaces
 - [x] M8 · Static multi-client hub with isolated sessions and reconnect
-- [ ] M9 · Release hardening. Dependency scans and environment remediation are complete. Independent security review remains open.
+- [ ] M9 · Release hardening. Dependency scans, environment remediation and three-VM hub acceptance are complete. Final protocol review and operator risk disposition remain open.
 
-See the [multi-client setup guide](docs/MULTI_CLIENT.md), [encrypted VM acceptance record](docs/VM_SECURE_ACCEPTANCE_LOG.md), [release checks](docs/RELEASE_CHECKS.md), [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md).
+See the [multi-client setup guide](docs/MULTI_CLIENT.md), [encrypted VM acceptance record](docs/VM_SECURE_ACCEPTANCE_LOG.md), [three-VM hub acceptance](docs/VM_HUB_ACCEPTANCE_LOG.md), [release checks](docs/RELEASE_CHECKS.md), [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md).
 
 ---
 

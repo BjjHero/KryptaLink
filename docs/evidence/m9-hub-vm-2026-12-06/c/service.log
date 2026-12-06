@@ -1,0 +1,25 @@
+Secure hub configuration is valid.
+{"event":"hub_started","peers":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_handshake_failed","peer":0,"detail":"DTLS handshake failed"}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_handshake_failed","peer":0,"detail":"DTLS handshake failed"}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_handshake_failed","peer":0,"detail":"DTLS handshake failed"}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"hub_stopped","sent":1001,"delivered":1000,"dropped":1}

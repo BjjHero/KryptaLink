@@ -5,6 +5,9 @@ ca=ca.pem
 certificate=hub.pem
 private_key=hub.key
 idle_timeout_seconds=300
+rekey_interval_seconds=300
+max_session_age_seconds=300
+# crl=revocations.pem
 # role,underlay-ip,control-port,data-port,session-id,tunnel-ip,certificate-pin
 peer=responder,192.168.56.102,51821,51820,11,10.77.0.2,REPLACE_WITH_CLIENT_A_SHA256
 peer=responder,192.168.56.103,51823,51822,12,10.77.0.3,REPLACE_WITH_CLIENT_B_SHA256

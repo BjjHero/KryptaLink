@@ -1,0 +1,32 @@
+Secure hub configuration is valid.
+{"event":"hub_started","peers":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_handshake_failed","peer":0,"detail":"DTLS handshake failed"}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"hub_stopped","sent":272,"delivered":270,"dropped":0}
+Secure hub configuration is valid.
+{"event":"hub_started","peers":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"hub_stopped","sent":11,"delivered":11,"dropped":0}
+Secure hub configuration is valid.
+{"event":"hub_started","peers":1}
+{"event":"peer_handshake_failed","peer":0,"detail":"peer certificate fingerprint mismatch"}
+{"event":"peer_handshake_failed","peer":0,"detail":"peer certificate fingerprint mismatch"}
+{"event":"peer_handshake_failed","peer":0,"detail":"peer certificate fingerprint mismatch"}
+{"event":"peer_handshake_failed","peer":0,"detail":"peer certificate fingerprint mismatch"}
+{"event":"peer_handshake_failed","peer":0,"detail":"peer certificate fingerprint mismatch"}
+{"event":"hub_stopped","sent":0,"delivered":0,"dropped":0}
+Secure hub configuration is valid.
+{"event":"hub_started","peers":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":0}
+{"event":"hub_stopped","sent":11,"delivered":11,"dropped":0}

@@ -1,0 +1,29 @@
+Test project /mnt/d/Gitty/KryptaFinalize/KryptaLink/cmake-build-m9-sanitize
+      Start  1: session_clock
+ 1/12 Test  #1: session_clock ....................   Passed    0.04 sec
+      Start  2: certificate_revocation
+ 2/12 Test  #2: certificate_revocation ...........   Passed    1.89 sec
+      Start  3: session_io
+ 3/12 Test  #3: session_io .......................   Passed   10.37 sec
+      Start  4: handshake_backoff
+ 4/12 Test  #4: handshake_backoff ................   Passed    0.03 sec
+      Start  5: peer_router
+ 5/12 Test  #5: peer_router ......................   Passed    0.07 sec
+      Start  6: hub_config
+ 6/12 Test  #6: hub_config .......................   Passed    1.72 sec
+      Start  7: encrypted_data
+ 7/12 Test  #7: encrypted_data ...................   Passed    0.07 sec
+      Start  8: secure_config
+ 8/12 Test  #8: secure_config ....................   Passed    1.00 sec
+      Start  9: system_primitives
+ 9/12 Test  #9: system_primitives ................   Passed    0.07 sec
+      Start 10: vpn_frames
+10/12 Test #10: vpn_frames .......................   Passed    0.05 sec
+      Start 11: udp_transport
+11/12 Test #11: udp_transport ....................   Passed    0.07 sec
+      Start 12: tunnel_runtime
+12/12 Test #12: tunnel_runtime ...................   Passed    0.07 sec
+
+100% tests passed, 0 tests failed out of 12
+
+Total Test time (real) =  15.68 sec

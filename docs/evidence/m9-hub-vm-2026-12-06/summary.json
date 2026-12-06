@@ -1,0 +1,164 @@
+{
+  "product_checkpoint": "09999024277f88dd065bb791e3686c5c54ef7ccc",
+  "nodes": {
+    "c": {
+      "authentication_events_by_peer": {
+        "0": 19
+      },
+      "stopped_events": [
+        {
+          "event": "hub_stopped",
+          "sent": 1001,
+          "delivered": 1000,
+          "dropped": 1
+        }
+      ],
+      "handshake_failures": [
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "DTLS handshake failed"
+        },
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "DTLS handshake failed"
+        },
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "DTLS handshake failed"
+        }
+      ],
+      "traffic": {
+        "traffic.txt": [
+          "10 packets transmitted, 10 received, 0% packet loss, time 1061ms",
+          "1 packets transmitted, 1 received, 0% packet loss, time 0ms"
+        ],
+        "bad-pin-isolation-traffic.txt": [
+          "120 packets transmitted, 120 received, 0% packet loss, time 14866ms"
+        ],
+        "isolation-traffic.txt": [
+          "120 packets transmitted, 120 received, 0% packet loss, time 14317ms"
+        ],
+        "renewal-traffic.txt": [
+          "250 packets transmitted, 249 received, 0.4% packet loss, time 31232ms"
+        ]
+      }
+    },
+    "a": {
+      "authentication_events_by_peer": {
+        "0": 14,
+        "1": 19
+      },
+      "stopped_events": [
+        {
+          "event": "hub_stopped",
+          "sent": 1293,
+          "delivered": 1292,
+          "dropped": 3
+        }
+      ],
+      "handshake_failures": [],
+      "traffic": {
+        "traffic.txt": [
+          "10 packets transmitted, 10 received, 0% packet loss, time 931ms",
+          "1 packets transmitted, 1 received, 0% packet loss, time 0ms",
+          "10 packets transmitted, 10 received, 0% packet loss, time 1202ms",
+          "1 packets transmitted, 1 received, 0% packet loss, time 0ms"
+        ],
+        "bad-pin-isolation-traffic.txt": [
+          "120 packets transmitted, 120 received, 0% packet loss, time 13722ms"
+        ],
+        "isolation-traffic.txt": [
+          "120 packets transmitted, 120 received, 0% packet loss, time 15373ms"
+        ],
+        "renewal-traffic.txt": [
+          "250 packets transmitted, 249 received, 0.4% packet loss, time 29192ms"
+        ]
+      }
+    },
+    "b": {
+      "authentication_events_by_peer": {
+        "0": 14
+      },
+      "stopped_events": [
+        {
+          "event": "hub_stopped",
+          "sent": 272,
+          "delivered": 270,
+          "dropped": 0
+        },
+        {
+          "event": "hub_stopped",
+          "sent": 11,
+          "delivered": 11,
+          "dropped": 0
+        },
+        {
+          "event": "hub_stopped",
+          "sent": 0,
+          "delivered": 0,
+          "dropped": 0
+        },
+        {
+          "event": "hub_stopped",
+          "sent": 11,
+          "delivered": 11,
+          "dropped": 0
+        }
+      ],
+      "handshake_failures": [
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "DTLS handshake failed"
+        },
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "peer certificate fingerprint mismatch"
+        },
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "peer certificate fingerprint mismatch"
+        },
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "peer certificate fingerprint mismatch"
+        },
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "peer certificate fingerprint mismatch"
+        },
+        {
+          "event": "peer_handshake_failed",
+          "peer": 0,
+          "detail": "peer certificate fingerprint mismatch"
+        }
+      ],
+      "traffic": {
+        "restore-traffic.txt": [
+          "10 packets transmitted, 10 received, 0% packet loss, time 1411ms",
+          "1 packets transmitted, 1 received, 0% packet loss, time 0ms"
+        ],
+        "traffic.txt": [
+          "10 packets transmitted, 10 received, 0% packet loss, time 951ms",
+          "1 packets transmitted, 1 received, 0% packet loss, time 0ms"
+        ],
+        "reconnect-traffic.txt": [
+          "10 packets transmitted, 10 received, 0% packet loss, time 1372ms",
+          "1 packets transmitted, 1 received, 0% packet loss, time 0ms"
+        ],
+        "renewal-traffic.txt": [
+          "250 packets transmitted, 248 received, 0.8% packet loss, time 33736ms"
+        ]
+      }
+    }
+  },
+  "date": "2026-12-06",
+  "runner_checkpoint": "cacd25c"
+}

@@ -54,6 +54,11 @@ function(kryptalink_enable_warnings target)
     endif()
 endfunction()
 
+add_library(kryptalink_clock src/session_clock.cpp)
+target_include_directories(kryptalink_clock PUBLIC include)
+target_compile_features(kryptalink_clock PUBLIC cxx_std_20)
+kryptalink_enable_warnings(kryptalink_clock)
+
 add_library(
     kryptalink_core
     src/ipv4_packet.cpp
@@ -71,6 +76,7 @@ target_include_directories(
 )
 
 target_compile_features(kryptalink_core PUBLIC cxx_std_20)
+target_link_libraries(kryptalink_core PUBLIC kryptalink_clock)
 kryptalink_enable_warnings(kryptalink_core)
 
 add_executable(kryptalink src/main.cpp)
@@ -85,7 +91,7 @@ if(KRYPTALINK_BUILD_SESSIONS OR KRYPTALINK_BUILD_SESSION_PROBE OR KRYPTALINK_BUI
     add_library(kryptalink_sessions src/secure_session.cpp)
     target_include_directories(kryptalink_sessions PUBLIC include)
     target_compile_features(kryptalink_sessions PUBLIC cxx_std_20)
-    target_link_libraries(kryptalink_sessions PRIVATE OpenSSL::SSL OpenSSL::Crypto)
+    target_link_libraries(kryptalink_sessions PUBLIC kryptalink_clock PRIVATE OpenSSL::SSL OpenSSL::Crypto)
     kryptalink_enable_warnings(kryptalink_sessions)
 endif()
 
@@ -142,7 +148,35 @@ if(KRYPTALINK_BUILD_FUZZERS)
 endif()
 
 if(BUILD_TESTING)
+    add_executable(kryptalink_session_clock_tests tests/session_clock_tests.cpp)
+    target_link_libraries(kryptalink_session_clock_tests PRIVATE kryptalink_clock)
+    target_link_options(kryptalink_session_clock_tests PRIVATE -Wl,--wrap=clock_gettime)
+    kryptalink_enable_warnings(kryptalink_session_clock_tests)
+    add_test(NAME session_clock COMMAND kryptalink_session_clock_tests)
+    if(KRYPTALINK_BUILD_SESSION_PROBE)
+        find_package(Python3 REQUIRED COMPONENTS Interpreter)
+        add_test(NAME certificate_revocation COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/crl_tests.py" "$<TARGET_FILE:kryptalink_session_probe>")
+        set_tests_properties(certificate_revocation PROPERTIES TIMEOUT 180)
+        add_test(NAME session_io COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/session_io_tests.py" "$<TARGET_FILE:kryptalink_session_probe>")
+        set_tests_properties(session_io PROPERTIES TIMEOUT 30)
+    endif()
     if(KRYPTALINK_BUILD_DATA_PLANE)
+        add_library(kryptalink_test_suspend_clock SHARED tests/suspend_clock_shim.cpp)
+        target_compile_features(kryptalink_test_suspend_clock PRIVATE cxx_std_20)
+        target_link_libraries(kryptalink_test_suspend_clock PRIVATE ${CMAKE_DL_LIBS})
+        # The preload helper must not load a sanitizer runtime before the executable.
+        if(KRYPTALINK_SANITIZERS OR KRYPTALINK_BUILD_FUZZERS)
+            target_compile_options(kryptalink_test_suspend_clock PRIVATE -fno-sanitize=all)
+            target_link_options(kryptalink_test_suspend_clock PRIVATE -fno-sanitize=all)
+        endif()
+        kryptalink_enable_warnings(kryptalink_test_suspend_clock)
+        add_executable(kryptalink_handshake_backoff_tests tests/handshake_backoff_tests.cpp)
+        target_include_directories(kryptalink_handshake_backoff_tests PRIVATE include)
+        target_compile_features(kryptalink_handshake_backoff_tests PRIVATE cxx_std_20)
+        kryptalink_enable_warnings(kryptalink_handshake_backoff_tests)
+        add_test(NAME handshake_backoff COMMAND kryptalink_handshake_backoff_tests)
         add_executable(kryptalink_peer_router_tests tests/peer_router_tests.cpp)
         target_link_libraries(kryptalink_peer_router_tests PRIVATE kryptalink_data_plane)
         kryptalink_enable_warnings(kryptalink_peer_router_tests)

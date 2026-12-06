@@ -71,7 +71,7 @@ SessionKeys runExchange(const char *ca, const SessionCredentials &initiator,
     return client;
 }
 
-void runNetworkPeer(char **argv)
+void runNetworkPeer(int argc, char **argv)
 {
     const std::string_view role = argv[2];
     if (role != "initiator" && role != "responder")
@@ -80,7 +80,7 @@ void runNetworkPeer(char **argv)
     }
     auto local = bindSessionSocket(sessionAddress(argv[3], parsePort(argv[4])));
     const auto remote = sessionAddress(argv[5], parsePort(argv[6]));
-    const SessionCredentials credentials{argv[8], argv[9], parseFingerprint(argv[10])};
+    const SessionCredentials credentials{argv[8], argv[9], parseFingerprint(argv[10]), argc == 12 ? argv[11] : nullptr};
     static_cast<void>(establishSession(std::move(local), remote, credentials, argv[7],
                                       role == "responder" ? SessionRole::Responder
                                                           : SessionRole::Initiator));
@@ -90,25 +90,25 @@ void runNetworkPeer(char **argv)
 
 int main(int argc, char **argv)
 {
-    const bool network_peer = argc == 11 && std::string_view(argv[1]) == "peer";
-    if (argc != 8 && !network_peer)
+    const bool network_peer = (argc == 11 || argc == 12) && std::string_view(argv[1]) == "peer";
+    if (argc != 8 && argc != 9 && !network_peer)
     {
         std::cerr << "Usage: kryptalink_session_probe <ca.pem> <initiator.pem> <initiator-key.pem>"
                      " <responder-fingerprint> <responder.pem> <responder-key.pem>"
-                     " <initiator-fingerprint>\n"
+                     " <initiator-fingerprint> [crl.pem]\n"
                      "       kryptalink_session_probe peer <initiator|responder> <local-ip>"
-                     " <local-port> <peer-ip> <peer-port> <ca.pem> <cert.pem> <key.pem> <peer-pin>\n";
+                     " <local-port> <peer-ip> <peer-port> <ca.pem> <cert.pem> <key.pem> <peer-pin> [crl.pem]\n";
         return 2;
     }
     try
     {
         if (network_peer)
         {
-            runNetworkPeer(argv);
+            runNetworkPeer(argc, argv);
             return 0;
         }
-        const SessionCredentials initiator{argv[2], argv[3], parseFingerprint(argv[4])};
-        const SessionCredentials responder{argv[5], argv[6], parseFingerprint(argv[7])};
+        const SessionCredentials initiator{argv[2], argv[3], parseFingerprint(argv[4]), argc == 9 ? argv[8] : nullptr};
+        const SessionCredentials responder{argv[5], argv[6], parseFingerprint(argv[7]), argc == 9 ? argv[8] : nullptr};
         const auto first = runExchange(argv[1], initiator, responder);
         const auto second = runExchange(argv[1], initiator, responder);
         if (equal(first.send, second.send) || equal(first.receive, second.receive))

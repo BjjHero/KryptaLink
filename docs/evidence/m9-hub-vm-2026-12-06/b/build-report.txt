@@ -1,0 +1,51 @@
+-- The CXX compiler identification is GNU 13.3.0
+-- Detecting CXX compiler ABI info
+-- Detecting CXX compiler ABI info - done
+-- Check for working CXX compiler: /usr/bin/c++ - skipped
+-- Detecting CXX compile features
+-- Detecting CXX compile features - done
+-- Found OpenSSL: /usr/lib/x86_64-linux-gnu/libcrypto.so (found suitable version "3.0.13", minimum required is "3.0") found components: SSL Crypto 
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD
+-- Performing Test CMAKE_HAVE_LIBC_PTHREAD - Success
+-- Found Threads: TRUE  
+-- Found Python3: /usr/bin/python3 (found version "3.12.3") found components: Interpreter 
+-- Configuring done (2.6s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/userb/kryptalink-hub-0999902/build
+[1/37] Building CXX object CMakeFiles/kryptalink_core.dir/src/ipv4_packet.cpp.o
+[2/37] Building CXX object CMakeFiles/kryptalink_core.dir/src/tun.cpp.o
+[3/37] Building CXX object CMakeFiles/kryptalink_clock.dir/src/session_clock.cpp.o
+[4/37] Linking CXX static library libkryptalink_clock.a
+[5/37] Building CXX object CMakeFiles/kryptalink_core.dir/src/udp_socket.cpp.o
+[6/37] Building CXX object CMakeFiles/kryptalink_core.dir/src/tunnel_runtime.cpp.o
+[7/37] Building CXX object CMakeFiles/kryptalink_core.dir/src/udp_transport.cpp.o
+[8/37] Building CXX object CMakeFiles/kryptalink_core.dir/src/vpn_frame.cpp.o
+[9/37] Linking CXX static library libkryptalink_core.a
+[10/37] Building CXX object CMakeFiles/kryptalink.dir/src/main.cpp.o
+[11/37] Building CXX object CMakeFiles/kryptalink_sessions.dir/src/secure_session.cpp.o
+[12/37] Linking CXX static library libkryptalink_sessions.a
+[13/37] Building CXX object CMakeFiles/kryptalink.dir/src/secure_hub.cpp.o
+[14/37] Building CXX object CMakeFiles/kryptalink_data_plane.dir/src/encrypted_data.cpp.o
+[15/37] Building CXX object CMakeFiles/kryptalink_data_plane.dir/src/peer_router.cpp.o
+[16/37] Linking CXX static library libkryptalink_data_plane.a
+[17/37] Linking CXX executable kryptalink
+[18/37] Building CXX object CMakeFiles/kryptalink_session_probe.dir/src/session_probe.cpp.o
+[19/37] Linking CXX executable kryptalink_session_probe
+[20/37] Building CXX object CMakeFiles/kryptalink_test_suspend_clock.dir/tests/suspend_clock_shim.cpp.o
+[21/37] Linking CXX shared library libkryptalink_test_suspend_clock.so
+[22/37] Building CXX object CMakeFiles/kryptalink_session_clock_tests.dir/tests/session_clock_tests.cpp.o
+[23/37] Building CXX object CMakeFiles/kryptalink_handshake_backoff_tests.dir/tests/handshake_backoff_tests.cpp.o
+[24/37] Linking CXX executable kryptalink_session_clock_tests
+[25/37] Linking CXX executable kryptalink_handshake_backoff_tests
+[26/37] Building CXX object CMakeFiles/kryptalink_encrypted_data_tests.dir/tests/encrypted_data_tests.cpp.o
+[27/37] Linking CXX executable kryptalink_encrypted_data_tests
+[28/37] Building CXX object CMakeFiles/kryptalink_peer_router_tests.dir/tests/peer_router_tests.cpp.o
+[29/37] Linking CXX executable kryptalink_peer_router_tests
+[30/37] Building CXX object CMakeFiles/kryptalink_frame_tests.dir/tests/vpn_frame_tests.cpp.o
+[31/37] Linking CXX executable kryptalink_frame_tests
+[32/37] Building CXX object CMakeFiles/kryptalink_system_tests.dir/tests/system_primitives_tests.cpp.o
+[33/37] Linking CXX executable kryptalink_system_tests
+[34/37] Building CXX object CMakeFiles/kryptalink_transport_tests.dir/tests/udp_transport_tests.cpp.o
+[35/37] Building CXX object CMakeFiles/kryptalink_tunnel_tests.dir/tests/tunnel_runtime_tests.cpp.o
+[36/37] Linking CXX executable kryptalink_transport_tests
+[37/37] Linking CXX executable kryptalink_tunnel_tests

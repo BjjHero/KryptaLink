@@ -90,6 +90,7 @@ void TunnelRuntime::run(
         {
             continue;
         }
+        if (stopRequested() || (stop_predicate && stop_predicate())) break;
 
         if (hasPollFailure(descriptors[0].revents) ||
             hasPollFailure(descriptors[1].revents))
@@ -116,6 +117,7 @@ void TunnelRuntime::run(
 
         if ((descriptors[1].revents & POLLIN) != 0)
         {
+            if (stopRequested() || (stop_predicate && stop_predicate())) break;
             try
             {
                 receivePeerFrame(diagnostic_handler);
