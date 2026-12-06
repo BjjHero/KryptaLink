@@ -144,6 +144,12 @@ and a three-VM hub deployment remain unverified. VM C preparation and the
 three-VM test are deferred; final specialist review and residual-risk
 disposition remain open. See [review status](docs/SECURITY_REVIEW.md).
 
+Update, 2026-12-06: VM C is prepared and the owner approved the three-VM test.
+All three fresh checkpoint builds passed eleven CTest groups. The bounded
+deployment runner awaits sudo console launch; see the
+[hub acceptance record](docs/VM_HUB_ACCEPTANCE_LOG.md). Deployment results
+remain pending.
+
 - Run address and undefined-behavior sanitizers.
 - Fuzz frame and handshake parsers.
 - Scan dependencies and document supported versions.

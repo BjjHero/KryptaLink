@@ -945,3 +945,26 @@ request. No new privileged VM test was performed. M9 remains open for final
 specialist review and explicit residual-risk disposition. README styling,
 M4 evidence, original reviewer reports and unrelated untracked files remain
 unchanged. This entry accompanies the scoped suspend-expiry commit.
+
+### Three-VM hub preparation, 2026-12-06
+
+The owner prepared VM C from A with a new MAC, hostname, machine ID and SSH
+host keys, then approved the three-VM deployment test. Readiness checks found
+three distinct machine IDs, working SSH/TUN/build dependencies and no loaded
+KryptaLink services. Checkpoint 0999902 was transferred from a tracked Git
+archive, excluding unrelated untracked files. All three GCC release builds
+passed eleven CTest groups and produced byte-identical product binaries.
+
+Added bounded console runner test_secure_hub_vm.py and unprivileged credential
+helper prepare_secure_hub_vm.py. Each VM generated its own private key; only
+public material was relayed. Full-chain CRLs, certificate/key matches, pins
+and generated configurations validated on all three. The disposable issuer
+key was removed after signing. The runner prepares fixed traffic, renewal,
+client-stop/reconnect, wrong-pin rejection, restoration and cleanup phases.
+No general-purpose root command channel is provided.
+
+The privileged phases await the owner's sudo console launch because each VM
+requires a password. Detailed settings and actual preparation results are in
+docs/VM_HUB_ACCEPTANCE_LOG.md. No deployment pass is claimed yet. The original
+M4/M7 evidence and unrelated untracked files were preserved. No GitHub push
+was performed. This entry accompanies the scoped VM-test preparation commit.
