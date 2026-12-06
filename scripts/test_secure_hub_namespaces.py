@@ -25,7 +25,12 @@ def main():
     parser.add_argument("--standalone-lifetime", action="store_true")
     parser.add_argument("--lifetime-role", choices=("initiator", "responder"), default="responder")
     parser.add_argument("--rekey-test-interval", type=int, default=2)
+    parser.add_argument("--suspend-shim", type=Path, help="test-only CLOCK_BOOTTIME preload helper")
     args = parser.parse_args()
+    if args.suspend_shim:
+        args.suspend_shim = args.suspend_shim.resolve(strict=True)
+        if not (args.revoke_active or args.standalone_lifetime):
+            parser.error("--suspend-shim requires --revoke-active or --standalone-lifetime")
     if args.revoke_active:
         args.crl = True
     mapping = Path("/proc/self/uid_map").read_text().split()
@@ -38,9 +43,23 @@ def main():
     source = Path(__file__).resolve().parent.parent
     binary = args.binary.resolve()
     base = Path(tempfile.mkdtemp(prefix="kryptalink-hub-lab-"))
+    clock_file = base / "clock-advance"
+    clock_file.write_text("0\n")
     holders, processes, streams = [], [], []
     ping_outputs = []
     runtime = ["setpriv", "--bounding-set=-all", "--inh-caps=-all", "--ambient-caps=-all", "--no-new-privs"]
+
+    def clock_environment(index, target=0):
+        if not args.suspend_shim or index != target:
+            return None
+        return dict(os.environ, LD_PRELOAD=str(args.suspend_shim),
+                    KRYPTALINK_TEST_CLOCK_ADVANCE_FILE=str(clock_file))
+
+    def resume_after_suspend():
+        replacement = base / "clock-next"
+        replacement.write_text("60\n")
+        replacement.replace(clock_file)
+        return time.monotonic()
 
     def net(index, *command):
         return run("nsenter", f"--net=/proc/{holders[index].pid}/ns/net", "--", *command)
@@ -55,7 +74,8 @@ def main():
         stream = (report / (log_name + ".log")).open("a")
         streams.append(stream)
         process = subprocess.Popen(["nsenter", f"--net=/proc/{holders[index].pid}/ns/net", "--",
-            *runtime, str(binary), "secure-hub", "--config", str(base / (log_name + ".conf"))], stdout=stream, stderr=stream)
+            *runtime, str(binary), "secure-hub", "--config", str(base / (log_name + ".conf"))],
+            stdout=stream, stderr=stream, env=clock_environment(index))
         processes.append(process)
         return process
 
@@ -150,7 +170,7 @@ def main():
                 streams.append(stream)
                 process = subprocess.Popen(["nsenter", f"--net=/proc/{holders[index].pid}/ns/net", "--",
                     *runtime, str(binary), "secure-tunnel", "--config", str(config_path), "--json"],
-                    stdout=stream, stderr=stream)
+                    stdout=stream, stderr=stream, env=clock_environment(index, limited_index))
                 processes.append(process)
                 standalone.append(process)
                 if index == 0:
@@ -162,8 +182,16 @@ def main():
                 "ping", "-n", "-i", "0.1", "-c", "50", "-W", "1", "10.77.0.1"],
                 stdout=subprocess.PIPE, text=True)
             processes.append(traffic)
+            if args.suspend_shim:
+                time.sleep(0.4)
+                resumed_at = resume_after_suspend()
             until(lambda: standalone[limited_index].poll() is not None, "hard lifetime exit", seconds=4)
             assert time.monotonic() - authenticated_at < 3.5
+            if args.suspend_shim:
+                elapsed = time.monotonic() - resumed_at
+                assert elapsed < 1, "standalone retained expired keys after simulated resume"
+                (report / "suspend.json").write_text(json.dumps({
+                    "simulated_suspend_seconds": 60, "exit_after_resume_seconds": elapsed}, indent=2) + "\n")
             assert standalone[limited_index].returncode == 1
             for process in standalone:
                 if process.poll() is None:
@@ -227,10 +255,16 @@ for i in range(1200):
             run("openssl", "ca", "-gencrl", "-config", str(base / "crl.conf"), "-out", str(base / "replacement.crl"))
             published = time.monotonic()
             (base / "replacement.crl").replace(base / "ca.crl")
+            if args.suspend_shim:
+                resumed_at = resume_after_suspend()
             arrivals = json.loads(collector.communicate(timeout=20)[0])
             sender.wait(timeout=5)
             assert collector.returncode == 0 and sender.returncode == 0
-            assert arrivals and any(t > published for t in arrivals), "old session was not exercised after revocation"
+            assert arrivals, "old session received no traffic before revocation"
+            if args.suspend_shim:
+                assert max(arrivals) <= resumed_at + 1, "revoked data survived simulated resume"
+            else:
+                assert any(t > published for t in arrivals), "old session was not exercised after revocation"
             assert max(arrivals) <= published + 6.5, "revoked data survived the hard session deadline"
             assert any(e["event"] == "peer_expired" and e["peer"] == 1 for e in events("hub"))
             assert not any(e["event"] == "peer_expired" for e in events("b")), "test client expired instead of verifier enforcing its deadline"
@@ -238,6 +272,9 @@ for i in range(1200):
             ping(1, "10.77.0.1")
             measurement = {"hard_age_seconds": 6, "client_hard_age_seconds": 60,
                 "datagrams_received": len(arrivals), "last_delivery_after_publication_seconds": max(arrivals)-published}
+            if args.suspend_shim:
+                measurement.update(simulated_suspend_seconds=60,
+                    last_delivery_after_resume_seconds=max(arrivals)-resumed_at)
             (report / "revocation.json").write_text(json.dumps(measurement, indent=2) + "\n")
             for process in (first, second, hub): stop(process)
             for index, name in enumerate(("hub", "a", "b")):

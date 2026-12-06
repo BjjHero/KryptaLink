@@ -156,3 +156,17 @@ lifetime. The sender keeps transmitting after a revoked CRL is published, so
 the test verifies verifier-side expiry under continuous traffic. The default
 300-second policy bounds old-session authorization after an updated CRL is
 published to that verifier. Immediate revocation still requires explicit stop.
+
+Hub deadlines, idle expiry, retry and renewal scheduling use suspend-aware
+Linux `CLOCK_BOOTTIME`. An expired pre-suspend session is rejected on the next
+data operation after resume, and fresh authentication is required. A clock-read
+failure aborts the hub. Hypervisor pause or snapshot rollback is outside this
+Linux-suspend guarantee.
+
+For a controlled suspend regression, add `--suspend-shim
+./build/libkryptalink_test_suspend_clock.so` to `--revoke-active` or
+`--standalone-lifetime` (with either `--lifetime-role`). The test-only preload
+helper advances only the selected process's boot clock by 60 seconds. Other
+processes and host clocks are unchanged. The helper is built only for tests and
+is never installed. This simulation plus the native clock-selection unit test
+does not claim a physical suspend/resume test.

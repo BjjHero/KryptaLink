@@ -1,0 +1,8 @@
+{
+  "hard_age_seconds": 6,
+  "client_hard_age_seconds": 60,
+  "datagrams_received": 48,
+  "last_delivery_after_publication_seconds": -0.0006692839999686839,
+  "simulated_suspend_seconds": 60,
+  "last_delivery_after_resume_seconds": -0.0011545620000106283
+}

@@ -378,6 +378,16 @@ ends, including one-peer clients. A hard deadline can interrupt traffic when
 renewal fails. Distributing a current revocation bundle is necessary for CRL
 policy to reject subsequent handshakes. Immediate containment still uses stop.
 
+Session deadlines use Linux `CLOCK_BOOTTIME`, a monotonic clock that includes
+suspended time. After resume, an expired session cannot forward new packets;
+the standalone runtime checks the deadline before processing ready descriptors.
+Clock-read failure stops the operation rather than falling back to a clock that
+excludes suspend. DTLS handshake and confirmation deadlines use the same clock,
+with poll waits capped at 100 ms so a quiet socket is checked promptly on resume.
+This does not make a suspended VM run cleanup while it is asleep. Hypervisor
+pause/snapshot rollback is distinct from Linux suspend and is not a tested
+clock guarantee; stop sessions before snapshot restoration or migration.
+
 ## Session packet limit
 
 Each sending key is limited to 2^24 encrypted records. A standalone

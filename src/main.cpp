@@ -2,6 +2,7 @@
 #include "tunnel_runtime.hpp"
 #include "udp_transport.hpp"
 #include "vpn_frame.hpp"
+#include "session_clock.hpp"
 
 #ifdef KRYPTALINK_ENABLE_DATA_PLANE
 #include "encrypted_data.hpp"
@@ -193,7 +194,7 @@ std::string jsonString(std::string_view value)
 }
 
 void forwardTunnel(kryptalink::TunnelRuntime &runtime, bool json = false,
-                   std::chrono::steady_clock::time_point deadline = std::chrono::steady_clock::time_point::max())
+                   kryptalink::SessionClock::time_point deadline = kryptalink::SessionClock::time_point::max())
 {
     runtime.run(
         [json](const kryptalink::TunnelDiagnostic &diagnostic) {
@@ -208,7 +209,10 @@ void forwardTunnel(kryptalink::TunnelRuntime &runtime, bool json = false,
                       << kryptalink::tunnelDropReasonName(diagnostic.reason)
                       << ": " << diagnostic.detail << '\n';
         },
-        [deadline] { return g_stop_requested != 0 || std::chrono::steady_clock::now() >= deadline; });
+        [deadline] {
+            return g_stop_requested != 0 ||
+                (deadline != kryptalink::SessionClock::time_point::max() && kryptalink::SessionClock::now() >= deadline);
+        });
 
     const kryptalink::TunnelStats stats = runtime.stats();
     if (json)
@@ -399,7 +403,7 @@ void runSecureTunnel(const SecureOptions &options, bool json = false)
     transport.connectPeer(options.peer_ip, options.data_port);
 
     installSignalHandlers();
-    const auto session_deadline = std::chrono::steady_clock::now() + options.max_session_age;
+    const auto session_deadline = SessionClock::now() + options.max_session_age;
     EncryptedData protection(options.session_id,
                              establishSession(std::move(control), remote, credentials,
                                               options.ca.c_str(), options.role,
@@ -408,7 +412,7 @@ void runSecureTunnel(const SecureOptions &options, bool json = false)
     {
         return;
     }
-    if (std::chrono::steady_clock::now() >= session_deadline)
+    if (SessionClock::now() >= session_deadline)
         throw std::runtime_error("authenticated session lifetime exhausted; restart both peers");
 
     TunDevice tun(options.tun_name);
@@ -421,7 +425,7 @@ void runSecureTunnel(const SecureOptions &options, bool json = false)
                   << ",\"session_id\":" << jsonString(std::to_string(options.session_id))
                   << ",\"mtu\":" << protection.plaintextLimit() << '}' << std::endl;
         forwardTunnel(runtime, true, session_deadline);
-        if (std::chrono::steady_clock::now() >= session_deadline)
+        if (SessionClock::now() >= session_deadline)
             throw std::runtime_error("authenticated session lifetime exhausted; restart both peers");
         return;
     }
@@ -429,7 +433,7 @@ void runSecureTunnel(const SecureOptions &options, bool json = false)
               << " data-port=" << options.data_port << " session=" << options.session_id
               << " mtu=" << protection.plaintextLimit() << std::endl;
     forwardTunnel(runtime, false, session_deadline);
-    if (std::chrono::steady_clock::now() >= session_deadline)
+    if (SessionClock::now() >= session_deadline)
         throw std::runtime_error("authenticated session lifetime exhausted; restart both peers");
 }
 #endif

@@ -88,3 +88,28 @@ the cryptographic/protocol composition and explicit operator acceptance of
 residual deployment and availability risks remain outstanding. No acceptance
 has been inferred from receiving the report. The original reports are preserved
 unchanged. M9 remains open.
+
+## Suspend-aware expiry remediation, 2026-12-06
+
+The suspend limitation above applies to the reviewed db5f1ed checkpoint.
+Session age, hub idle/renewal/retry deadlines and DTLS handshake/confirmation
+timeouts now use Linux CLOCK_BOOTTIME. This clock includes Linux suspend time
+without using the adjustable realtime clock. Read failure throws and aborts
+the affected operation; there is no fallback. DTLS poll waits are capped at
+100 ms, and packet paths check expiry after waking before admitting old keys.
+Linux documents the distinction in [clock_gettime(2)](https://man7.org/linux/man-pages/man2/clock_gettime.2.html).
+
+All eleven release and ASan/UBSan groups passed. The clock unit test checks
+native CLOCK_BOOTTIME selection and conversion, a one-hour simulated advance,
+and read failure. Real-TUN regressions advanced only the verifier's boot clock
+by 60 seconds with a test-only preload helper: revoked-client delivery stopped
+before the simulated resume timestamp, the non-revoked client recovered, and
+both standalone roles exited approximately 0.10 seconds after resume. Normal
+CRL-enabled periodic renewal also passed. Evidence summaries are retained in
+docs/evidence/security-review-followup/suspend/.
+
+These are controlled clock-advance tests, not physical host suspend/resume.
+Hypervisor pause, snapshot rollback and migration are separate unverified
+conditions. The three-VM hub test is deferred at the owner's request pending
+VM C. Specialist review of the final checkpoint and explicit residual-risk
+disposition remain open; this remediation does not close M9.

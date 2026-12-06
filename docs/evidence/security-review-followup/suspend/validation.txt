@@ -1,0 +1,34 @@
+2026-12-06, WSL Ubuntu-26.04, branch fix/security-review-followup
+
+Release: cmake --build cmake-build-m9-release --parallel 2
+         ctest --test-dir cmake-build-m9-release --output-on-failure
+PASS 11/11 groups.
+ASan/UBSan: equivalent build/ctest in cmake-build-m9-sanitize
+PASS 11/11 groups.
+Baseline: equivalent build/ctest in cmake-build-m7-baseline
+PASS 5/5 groups.
+
+All integration commands used this prefix (no host-root execution):
+unshare --user --map-root-user --net --mount --fork python3 scripts/test_secure_hub_namespaces.py
+Binary: cmake-build-m9-release/kryptalink
+Preload helper: cmake-build-m9-release/libkryptalink_test_suspend_clock.so
+
+PASS suspend-hub-report --revoke-active --suspend-shim <helper>
+48 datagrams delivered before advance, last arrival 0.001155 seconds before
+simulated resume. Verifier's old-session deadline enforced, revoked renewal
+rejected, other client recovered, runtime capabilities zero, cleanup passed.
+
+PASS suspend-standalone-responder-report --standalone-lifetime --suspend-shim <helper>
+PASS suspend-standalone-initiator-report --standalone-lifetime --lifetime-role initiator --suspend-shim <helper>
+Lifetime-error exits at 0.100372 and 0.100322 seconds after simulated resume.
+Both had delivered live TUN traffic. TUN/socket cleanup passed.
+
+PASS suspend-renewal-regression-report --periodic-rekey --crl
+Repeated fresh authentication without idle expiry; 80/80 pings delivered.
+
+The helper advances only CLOCK_BOOTTIME in the selected process by 60 seconds.
+It is test-only and never installed or linked into production binaries.
+Native clock selection/conversion and failure handling are checked separately
+by session_clock CTest. No physical suspend or host clock change was performed.
+Hypervisor pause/snapshot rollback/migration remain unverified.
+M4 logs and original reviewer reports were preserved. No VM test was run.

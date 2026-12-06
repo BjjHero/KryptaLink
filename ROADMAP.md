@@ -138,6 +138,12 @@ without state or routing leakage.
 
 **Status:** In progress. See [release checks](docs/RELEASE_CHECKS.md) for measured results and outstanding release gates.
 
+Suspend-aware expiry now uses Linux CLOCK_BOOTTIME and passed controlled
+clock-advance regressions in isolated real-TUN namespaces. Physical suspend
+and a three-VM hub deployment remain unverified. VM C preparation and the
+three-VM test are deferred; final specialist review and residual-risk
+disposition remain open. See [review status](docs/SECURITY_REVIEW.md).
+
 - Run address and undefined-behavior sanitizers.
 - Fuzz frame and handshake parsers.
 - Scan dependencies and document supported versions.

@@ -1,4 +1,5 @@
 #include "secure_session.hpp"
+#include "session_clock.hpp"
 
 #include <arpa/inet.h>
 #include <poll.h>
@@ -49,7 +50,7 @@ SessionKey::~SessionKey()
 namespace
 {
 using Bytes = CertificateFingerprint;
-using Clock = std::chrono::steady_clock;
+using Clock = SessionClock;
 using namespace std::chrono_literals;
 
 template <typename T, auto Free>
@@ -206,13 +207,14 @@ void waitForPeer(SSL *ssl, int fd, short events, Clock::time_point deadline,
 {
     require(!cancel || !cancel(), "DTLS session cancelled");
     pollfd socket{fd, events, 0};
-    const auto wait = cancel ? std::min(nextWait(ssl, deadline), 100ms) : nextWait(ssl, deadline);
+    const auto wait = std::min(nextWait(ssl, deadline), 100ms);
     const int ready = ::poll(&socket, 1, static_cast<int>(wait.count()));
     if (ready < 0 && errno == EINTR)
     {
         return;
     }
     checkSystem(ready, "poll");
+    if (Clock::now() >= deadline) throw SessionTimeout("DTLS operation timed out");
     ERR_clear_error();
     require(DTLSv1_handle_timeout(ssl) >= 0, "DTLS retransmission failed");
 }

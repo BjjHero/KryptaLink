@@ -1,6 +1,7 @@
 #pragma once
 
 #include "encrypted_data.hpp"
+#include "session_clock.hpp"
 
 #include <chrono>
 #include <memory>
@@ -27,7 +28,7 @@ struct RoutedDatagram
 class PeerRouter
 {
 public:
-    using Clock = std::chrono::steady_clock;
+    using Clock = SessionClock;
     PeerRouter(Ipv4Address local, std::vector<PeerRoute> routes,
                std::chrono::seconds idle_timeout,
                std::chrono::seconds max_session_age = std::chrono::seconds(300));

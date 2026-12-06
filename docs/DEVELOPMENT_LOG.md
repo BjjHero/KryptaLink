@@ -915,3 +915,33 @@ on specialist review and operator acceptance. The monotonic-clock bound and
 possible suspend-related wall-clock extension are recorded explicitly.
 This documentation update changes no source behavior and required no new
 application test run. All supplied reports remain unchanged.
+
+### Suspend-aware session expiry, 2026-12-06
+
+On fix/security-review-followup, session and DTLS deadlines now use a shared
+Linux CLOCK_BOOTTIME adapter. Hub idle, renewal and retry scheduling use that
+clock too. Linux suspended time therefore counts toward hard key age. Clock
+read failure aborts instead of selecting a weaker fallback. DTLS waits are
+capped at 100 ms, and the existing packet-path checks reject expired keys
+after waking. The protocol and key derivation are unchanged.
+
+Eleven release and eleven ASan/UBSan CTest groups passed, as did all five
+baseline groups. New clock tests verify native selection/conversion, a
+one-hour simulated advance and fail-closed error handling. A test-only
+preload helper advances CLOCK_BOOTTIME by 60 seconds in one selected process,
+without changing host clocks or suspending the host. The three-node real-TUN
+revocation lab delivered 48 datagrams before the advance and none after the
+simulated resume; the verifier retired the revoked session, rejected renewed
+authentication and recovered the other client's connectivity. Standalone
+initiator and responder each exited with the expected lifetime error about
+0.10 seconds after resume while traffic was active. Normal CRL-enabled
+periodic renewal also passed. Public evidence is retained under
+docs/evidence/security-review-followup/suspend; full local reports remain
+under cmake-build-m9-release/suspend-*-report.
+
+Physical suspend/resume, hypervisor pause and snapshot rollback are not
+claimed as tested. VM C and the three-VM hub test were deferred at the owner's
+request. No new privileged VM test was performed. M9 remains open for final
+specialist review and explicit residual-risk disposition. README styling,
+M4 evidence, original reviewer reports and unrelated untracked files remain
+unchanged. This entry accompanies the scoped suspend-expiry commit.
