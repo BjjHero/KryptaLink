@@ -1,0 +1,8 @@
+{"event":"hub_started","peers":2}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":1}
+{"event":"peer_authenticated","peer":0}
+{"event":"peer_authenticated","peer":1}
+{"event":"hub_stopped","sent":258,"delivered":258,"dropped":0}

@@ -139,3 +139,32 @@ requires explicit stop. Standalone expiry still requires restart. Physical
 suspend, hypervisor pause and snapshot rollback remain unverified. Operator
 disposition of the current residual risks is still required; lab approval is
 not release-risk acceptance. The original reviewer reports remain unchanged.
+
+## Diagnostic review follow-up, 2026-12-06
+
+A closed-loopback-UDP-peer regression reproduced the historical message shape:
+the prior code reported only "DTLS handshake failed". The confirmed issue is
+lost error context: a fatal SSL_ERROR_SYSCALL may leave the OpenSSL queue empty,
+while the socket cause is in errno. Handshake and confirmation paths now save
+errno immediately after I/O and report it with the SSL error category, retaining
+OpenSSL detail when present. See [OpenSSL 3.0 SSL_get_error](https://docs.openssl.org/3.0/man3/SSL_get_error/).
+Authentication, key derivation, retry policy and protocol behavior are unchanged.
+
+The new session_io regression requires the closed peer to report
+SSL_ERROR_SYSCALL/ECONNREFUSED and a bound-but-silent peer to retain a bounded
+timeout. All twelve release and ASan/UBSan groups passed. A local real-TUN
+namespace regression with CRLs and ten-second renewal delivered 250/250 pings
+with three authentications per client and no handshake failures in that run.
+This fix was not redeployed on the VMs, and the four past VM errors still lack
+enough information for a definitive diagnosis. A closed-peer reproduction is
+not proof that those historical events were ECONNREFUSED.
+
+PR #1 was checked read-only: its five CI jobs passed at remote 6228920, and
+it remains a draft. That CI result does not cover later local changes. The
+limited implementation follow-up here is not an independent specialist verdict.
+
+The [final review prompt](FINAL_REVIEW_PROMPT.md) now supplies the reviewer
+with exact scope and evidence requirements. The [operator decision record](RELEASE_ACCEPTANCE.md)
+lists the current risks with all decisions explicitly pending. No operator
+acceptance, release approval, new privileged VM test or PR publication occurred
+as part of this follow-up. M9 remains open.

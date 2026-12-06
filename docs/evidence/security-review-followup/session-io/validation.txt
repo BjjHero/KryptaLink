@@ -1,0 +1,30 @@
+2026-12-06, local WSL Ubuntu-26.04, fix/security-review-followup
+
+Before fix:
+python3 tests/session_io_tests.py cmake-build-m9-release/kryptalink_session_probe
+Expected regression failure:
+AssertionError: Session probe failed: DTLS handshake failed
+The closed-UDP-peer case did not expose SSL_ERROR_SYSCALL or ECONNREFUSED.
+
+Final source validation:
+cmake --build cmake-build-m9-release --parallel 2
+ctest --test-dir cmake-build-m9-release --output-on-failure
+PASS 12/12 groups (release-tests.txt).
+cmake --build cmake-build-m9-sanitize --parallel 2
+ctest --test-dir cmake-build-m9-sanitize --output-on-failure
+PASS 12/12 groups (sanitize-tests.txt).
+New session_io: closed UDP peer reports SSL_ERROR_SYSCALL and errno=ECONNREFUSED;
+bound silent peer retains a bounded timeout rather than a socket-error label.
+
+unshare --user --map-root-user --net --mount --fork python3 scripts/test_secure_hub_namespaces.py cmake-build-m9-release/kryptalink cmake-build-m9-release/review-session-io-renewal-report --periodic-rekey --crl --rekey-test-interval 10
+PASS: repeated active-session renewal without idle expiry; 250/250 pings.
+Three authentications per client; no handshake failures in this bounded run.
+Namespace processes, TUNs and disposable credentials were cleaned up.
+
+PR #1 CI snapshot: pr-ci.json, remote source 6228920.
+All five distinct CI job types passed; PR remains a draft.
+This prior-head CI snapshot does not cover the new local diagnostic source.
+
+No new privileged VM test or host suspend/clock change was performed.
+The diagnostic gap is resolved; the four historical VM errors remain unproven.
+No specialist review or operator acceptance is implied. Nothing was pushed.

@@ -93,6 +93,32 @@ void checkSystem(int result, const char *operation)
     }
 }
 
+[[noreturn]] void failSsl(const char *operation, int ssl_error, int system_error)
+{
+    // SSL_ERROR_SYSCALL can leave the OpenSSL queue empty. Preserve errno
+    // captured immediately after the failed I/O rather than hiding its cause.
+    const auto library_error = ERR_peek_last_error();
+    std::string detail(operation);
+    if (ssl_error == SSL_ERROR_SYSCALL)
+    {
+        detail += " (SSL_ERROR_SYSCALL, errno=" + std::to_string(system_error) + ")";
+        if (system_error != 0 && library_error == 0)
+            throw std::system_error(system_error, std::generic_category(), detail);
+    }
+    else if (ssl_error == SSL_ERROR_ZERO_RETURN)
+        detail += " (SSL_ERROR_ZERO_RETURN)";
+    else
+        detail += " (SSL_get_error=" + std::to_string(ssl_error) + ")";
+    if (library_error != 0)
+    {
+        std::array<char, 256> message{};
+        ERR_error_string_n(library_error, message.data(), message.size());
+        detail += ": ";
+        detail += message.data();
+    }
+    throw std::runtime_error(detail);
+}
+
 void freeCrlInfo(STACK_OF(X509_INFO) *info)
 {
     sk_X509_INFO_pop_free(info, X509_INFO_free);
@@ -176,14 +202,17 @@ Peer makePeer(const SessionSocket &local, const sockaddr_in &remote, const Sessi
 void advance(Peer &peer)
 {
     ERR_clear_error();
+    errno = 0;
     const int result = SSL_do_handshake(peer.ssl.get());
+    const int system_error = errno;
     if (result == 1)
     {
         peer.finished = true;
         return;
     }
     const int error = SSL_get_error(peer.ssl.get(), result);
-    require(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE, "DTLS handshake failed");
+    if (error != SSL_ERROR_WANT_READ && error != SSL_ERROR_WANT_WRITE)
+        failSsl("DTLS handshake failed", error, system_error);
     peer.events = error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT;
 }
 
@@ -284,17 +313,19 @@ void exchangeProof(SSL *ssl, int fd, SessionKey &proof, bool write, Clock::time_
         require(!cancel || !cancel(), "DTLS session cancelled");
         ERR_clear_error();
         std::size_t transferred{};
+        errno = 0;
         const int result = write
             ? SSL_write_ex(ssl, proof.bytes.data(), proof.bytes.size(), &transferred)
             : SSL_read_ex(ssl, proof.bytes.data(), proof.bytes.size(), &transferred);
+        const int system_error = errno;
         if (result == 1)
         {
             require(transferred == proof.bytes.size(), "invalid DTLS confirmation length");
             return;
         }
         const int error = SSL_get_error(ssl, result);
-        require(error == SSL_ERROR_WANT_READ || error == SSL_ERROR_WANT_WRITE,
-                "DTLS confirmation failed");
+        if (error != SSL_ERROR_WANT_READ && error != SSL_ERROR_WANT_WRITE)
+            failSsl("DTLS confirmation failed", error, system_error);
         waitForPeer(ssl, fd, error == SSL_ERROR_WANT_READ ? POLLIN : POLLOUT, deadline, cancel);
     }
 }

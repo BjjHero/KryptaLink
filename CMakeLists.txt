@@ -158,6 +158,9 @@ if(BUILD_TESTING)
         add_test(NAME certificate_revocation COMMAND "${Python3_EXECUTABLE}"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/crl_tests.py" "$<TARGET_FILE:kryptalink_session_probe>")
         set_tests_properties(certificate_revocation PROPERTIES TIMEOUT 180)
+        add_test(NAME session_io COMMAND "${Python3_EXECUTABLE}"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/session_io_tests.py" "$<TARGET_FILE:kryptalink_session_probe>")
+        set_tests_properties(session_io PROPERTIES TIMEOUT 30)
     endif()
     if(KRYPTALINK_BUILD_DATA_PLANE)
         add_library(kryptalink_test_suspend_clock SHARED tests/suspend_clock_shim.cpp)

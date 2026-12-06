@@ -59,3 +59,17 @@ are not represented as a lossless renewal result. See the
 
 Final specialist review and explicit operator residual-risk disposition remain
 open. This deployment verification does not close M9 or approve production use.
+
+## Local diagnostic follow-up
+
+The SSL I/O diagnostic follow-up passed all twelve release and ASan/UBSan
+groups, including closed-UDP-peer and silent-peer regressions. A CRL-enabled
+ten-second renewal namespace sample delivered 250/250 pings without handshake
+failures in that run. It was not redeployed on the VMs. The historical VM
+errors still lack sufficient detail for a definitive diagnosis. Evidence is
+retained under evidence/security-review-followup/session-io.
+
+PR #1's five CI jobs passed at 6228920; that result does not cover subsequent
+local changes. Final review can use [the handoff prompt](FINAL_REVIEW_PROMPT.md).
+The [operator risk-decision record](RELEASE_ACCEPTANCE.md) remains a draft,
+with no acceptance inferred from tests or review preparation.

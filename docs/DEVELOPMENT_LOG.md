@@ -1005,3 +1005,33 @@ Roadmap, release checks and security-review status were updated. M9 remains
 open for final specialist review and explicit residual-risk disposition;
 approving this test did not accept release risks. No GitHub push was performed.
 This entry accompanies the scoped acceptance-evidence commit.
+
+### PR checks and actionable diagnostic review, 2026-12-06
+
+Read-only GitHub checks found PR #1 open as a draft at 6228920. All five jobs
+passed: GCC/Clang baseline and secure builds plus sanitizers/fuzzing. No review
+comment, PR edit, push or merge was performed.
+
+Investigating the generic DTLS errors found a concrete diagnostic gap. A real
+unprivileged loopback test against a closed UDP port reproduced only "DTLS
+handshake failed" on the previous binary. The new session_io regression failed
+there as expected. The implementation now preserves errno immediately after
+SSL I/O and reports SSL_ERROR_SYSCALL with the socket code, instead of relying
+solely on the OpenSSL error queue. Confirmation failures use the same diagnostic
+path. Existing OpenSSL details and timeout classifications are retained; key,
+verification, retry and wire-protocol behavior are unchanged.
+
+All twelve release and ASan/UBSan CTest groups passed after the final source
+edit. The regression verifies ECONNREFUSED for a closed peer and bounded timeout
+for a bound, silent peer. A CRL-enabled real-TUN namespace lab with ten-second
+renewal passed 250/250 pings and three authentication events per client without
+handshake failures. Public results and the prior-head CI snapshot are retained
+under docs/evidence/security-review-followup/session-io. No new privileged VM
+test was run, and no diagnosis of the four historical VM errors is claimed.
+
+Prepared docs/FINAL_REVIEW_PROMPT.md and docs/RELEASE_ACCEPTANCE.md so a reviewer
+can assess the final checkpoint and the operator can explicitly decide on the
+actual residual risks. All approval/acceptance fields remain pending. This
+follow-up is not an independent specialist security verdict. M9 remains open.
+Original reports, M4 evidence, README styling and unrelated untracked files
+were preserved. This entry accompanies the scoped diagnostic-review commit.
