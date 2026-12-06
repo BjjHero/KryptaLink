@@ -1,0 +1,42 @@
+PING 10.77.0.2 (10.77.0.2) 56(84) bytes of data.
+64 bytes from 10.77.0.2: icmp_seq=1 ttl=64 time=2.44 ms
+64 bytes from 10.77.0.2: icmp_seq=2 ttl=64 time=3.01 ms
+64 bytes from 10.77.0.2: icmp_seq=3 ttl=64 time=2.72 ms
+64 bytes from 10.77.0.2: icmp_seq=4 ttl=64 time=2.50 ms
+64 bytes from 10.77.0.2: icmp_seq=5 ttl=64 time=3.92 ms
+64 bytes from 10.77.0.2: icmp_seq=6 ttl=64 time=3.01 ms
+64 bytes from 10.77.0.2: icmp_seq=7 ttl=64 time=2.86 ms
+64 bytes from 10.77.0.2: icmp_seq=8 ttl=64 time=2.25 ms
+64 bytes from 10.77.0.2: icmp_seq=9 ttl=64 time=4.33 ms
+64 bytes from 10.77.0.2: icmp_seq=10 ttl=64 time=2.21 ms
+
+--- 10.77.0.2 ping statistics ---
+10 packets transmitted, 10 received, 0% packet loss, time 931ms
+rtt min/avg/max/mdev = 2.206/2.925/4.331/0.664 ms
+PING 10.77.0.2 (10.77.0.2) 1356(1384) bytes of data.
+1364 bytes from 10.77.0.2: icmp_seq=1 ttl=64 time=2.27 ms
+
+--- 10.77.0.2 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 2.267/2.267/2.267/0.000 ms
+PING 10.77.0.3 (10.77.0.3) 56(84) bytes of data.
+64 bytes from 10.77.0.3: icmp_seq=1 ttl=64 time=2.58 ms
+64 bytes from 10.77.0.3: icmp_seq=2 ttl=64 time=4.68 ms
+64 bytes from 10.77.0.3: icmp_seq=3 ttl=64 time=2.15 ms
+64 bytes from 10.77.0.3: icmp_seq=4 ttl=64 time=3.17 ms
+64 bytes from 10.77.0.3: icmp_seq=5 ttl=64 time=2.84 ms
+64 bytes from 10.77.0.3: icmp_seq=6 ttl=64 time=3.19 ms
+64 bytes from 10.77.0.3: icmp_seq=7 ttl=64 time=2.07 ms
+64 bytes from 10.77.0.3: icmp_seq=8 ttl=64 time=3.28 ms
+64 bytes from 10.77.0.3: icmp_seq=9 ttl=64 time=2.66 ms
+64 bytes from 10.77.0.3: icmp_seq=10 ttl=64 time=2.85 ms
+
+--- 10.77.0.3 ping statistics ---
+10 packets transmitted, 10 received, 0% packet loss, time 1202ms
+rtt min/avg/max/mdev = 2.070/2.947/4.680/0.696 ms
+PING 10.77.0.3 (10.77.0.3) 1356(1384) bytes of data.
+1364 bytes from 10.77.0.3: icmp_seq=1 ttl=64 time=2.47 ms
+
+--- 10.77.0.3 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 2.468/2.468/2.468/0.000 ms

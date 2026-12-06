@@ -113,3 +113,29 @@ Hypervisor pause, snapshot rollback and migration are separate unverified
 conditions. The three-VM hub test is deferred at the owner's request pending
 VM C. Specialist review of the final checkpoint and explicit residual-risk
 disposition remain open; this remediation does not close M9.
+
+## Three-VM hub evidence received, 2026-12-06
+
+The owner subsequently prepared VM C, approved the new privileged lab and
+launched its bounded console runners. The three-VM deployment at 0999902
+passed concurrent two-client traffic, maximum-MTU packets, repeated renewal,
+client stop/reconnect, wrong hub-pin rejection, restored authentication and
+least-privilege service cleanup. Each VM passed eleven CTest groups. See
+[VM_HUB_ACCEPTANCE_LOG.md](VM_HUB_ACCEPTANCE_LOG.md) for retained evidence.
+
+The earlier residual risk of no multi-VM hub verification is superseded for
+these scenarios at this checkpoint. This was a bounded test, not a long soak
+or general fault-injection campaign. Renewal samples lost 0.4–0.8% of pings.
+Four generic DTLS handshake failures on the clients recovered automatically;
+their precise cause was not diagnosed. No active session expired, and A/C
+traffic remained lossless in the B-stop and wrong-pin samples. Immediate key
+retirement, retry interruptions and the packet-budget/responder-first pause
+remain availability considerations. No congestion control is implemented.
+
+Specialist review still needs to cover the final protocol/cryptographic
+composition and the suspend-aware expiry change. CRL publication/distribution
+and the verifier's hard-age policy still bound revocation; immediate containment
+requires explicit stop. Standalone expiry still requires restart. Physical
+suspend, hypervisor pause and snapshot rollback remain unverified. Operator
+disposition of the current residual risks is still required; lab approval is
+not release-risk acceptance. The original reviewer reports remain unchanged.

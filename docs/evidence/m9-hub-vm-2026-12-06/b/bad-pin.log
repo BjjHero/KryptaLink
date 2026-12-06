@@ -1,0 +1,3 @@
+Secure hub configuration is valid.
+{"event":"hub_started","peers":1}
+{"event":"peer_handshake_failed","peer":0,"detail":"peer certificate fingerprint mismatch"}

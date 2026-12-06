@@ -39,3 +39,23 @@ Both VMs now run 6.8.0-151-generic with no reboot-required marker. Each VM passe
 Both VMs run 6.8.0-151-generic. The owner purged the old 6.8.0-138 images, modules and headers. Package audits are clean and the old module directories are gone. Fresh package inventories from both VMs were evaluated against the downloaded Canonical Ubuntu 24.04 USN OCI feed. Each evaluation returned 1,730 false definitions, zero true patch definitions, zero errors and zero unknown results. WSL returned 658 false definitions and one operating-system identification result, with no applicable patch notice. Public summaries are retained under evidence/m9-2026-12-03/post-cleanup. These findings cover the downloaded USN feed and collected package versions.
 
 The independent protocol and security review is the remaining M9 release requirement. Its scope and required evidence are documented in [SECURITY_REVIEW.md](SECURITY_REVIEW.md).
+
+## Three-VM hub verification, 2026-12-06
+
+Three fresh GCC release builds of 0999902 on Ubuntu 24.04 each passed all
+eleven CTest groups and produced identical product binaries. The approved
+systemd/TUN lab passed two concurrent clients, bidirectional maximum-MTU
+traffic, repeated renewal, independent client stop/reconnect, wrong-pin
+rejection, recovery and complete temporary-resource cleanup. Each service
+used a dedicated non-root account with empty capabilities and NoNewPrivs=1.
+
+Initial traffic, reconnect, restoration and healthy-peer isolation samples
+were lossless. The longer renewal samples received 249/250, 248/250 and
+249/250 replies. Four generic DTLS handshake failures recovered; no hard/idle
+session expiry was logged. These availability observations are retained and
+are not represented as a lossless renewal result. See the
+[hub acceptance record](VM_HUB_ACCEPTANCE_LOG.md) and
+[public evidence](evidence/m9-hub-vm-2026-12-06/summary.json).
+
+Final specialist review and explicit operator residual-risk disposition remain
+open. This deployment verification does not close M9 or approve production use.

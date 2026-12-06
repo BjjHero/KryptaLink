@@ -968,3 +968,40 @@ requires a password. Detailed settings and actual preparation results are in
 docs/VM_HUB_ACCEPTANCE_LOG.md. No deployment pass is claimed yet. The original
 M4/M7 evidence and unrelated untracked files were preserved. No GitHub push
 was performed. This entry accompanies the scoped VM-test preparation commit.
+
+### Three-VM hub acceptance completed, 2026-12-06
+
+After the owner launched all three sudo console runners, the fixed coordinator
+flags completed every phase of the approved lab. Product checkpoint 0999902
+and runner checkpoint cacd25c were used. A was the hub at 192.168.56.101;
+B and C were clients at .102 and .103 with distinct certificates, session IDs,
+port pairs and tunnel addresses. All services ran under dedicated non-root
+UIDs with empty capability sets and NoNewPrivs=1 in the packaged sandbox.
+
+All four initial directions passed 10/10 ordinary and 1/1 maximum-MTU pings.
+The renewal samples received 249/250 (A to C), 248/250 (B to A) and 249/250
+(C to A). Over the complete coordinated run the hub logged 14 authentications
+for B and 19 for C, matching each client. Four generic DTLS handshake failures
+(one on B, three on C) recovered; no hard/idle expiry event was logged. Their
+precise cause was not diagnosed, and the observed loss/retries are recorded as
+availability evidence. No zero-loss renewal claim is made.
+
+Stopping B left A/C traffic lossless at 120/120 each. B reconnected and passed
+10/10 plus the MTU sample. An intentionally wrong hub pin on B produced the
+explicit fingerprint-mismatch error, no authentication and zero sent/delivered
+records for that invocation. A/C again received 120/120 each. Restoring the
+correct pin recovered B with another lossless ordinary/MTU sample.
+
+Every runner reported PASS. Final SSH checks confirmed units not-found, no
+kl9vm0 or test UDP sockets, and removal of temporary accounts and /opt copies.
+Original disposable peer keys were deleted on each VM after public evidence
+collection; the CA signing key had already been removed. Source/builds,
+public certificates and reports remain. M4 and M7 evidence was preserved.
+
+Public results are retained in docs/evidence/m9-hub-vm-2026-12-06, with a
+machine-readable summary. README status/capabilities now reflect actual hub
+VM verification while preserving its ASCII architecture and milestone list.
+Roadmap, release checks and security-review status were updated. M9 remains
+open for final specialist review and explicit residual-risk disposition;
+approving this test did not accept release risks. No GitHub push was performed.
+This entry accompanies the scoped acceptance-evidence commit.

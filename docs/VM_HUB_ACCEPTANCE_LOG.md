@@ -1,7 +1,8 @@
 # Three-VM hub acceptance
 
 Preparation date: 2026-12-06. Product checkpoint: `0999902`.
-Status: prepared; privileged deployment and traffic phases have not run yet.
+Status: PASS for the bounded deployment scenarios below. This is not M9
+release approval or a production security claim.
 
 The owner explicitly approved source transfer, builds, temporary accounts,
 fresh credentials, systemd/TUN operations, UDP 51820-51823 and cleanup on all
@@ -37,7 +38,7 @@ existing report. It retains public logs under
 `/run/kryptalink-hub-vm-report-0999902-1` and removes runtime units, owned TUNs,
 temporary accounts and the /opt installation after completion or Ctrl+C.
 
-Planned coordinated phases:
+Completed coordinated phases:
 
 1. Authenticate both clients; verify UID, empty capabilities and NoNewPrivs.
 2. Concurrent bidirectional ordinary and maximum-MTU traffic, requiring zero
@@ -60,4 +61,49 @@ flags live in `vm-control/attempt-1`. Before sudo launch, the runner's SHA-256
 matched on all three VMs:
 `f9d629bfae74453dc479f37bd985ab340b8095964e91d223973a3e98c9869dff`.
 
-No three-VM deployment pass or M9 completion is claimed by this preparation.
+## Actual results
+
+All three console runners completed with PASS. Each service ran as its own
+temporary non-root UID with empty inherited, permitted, effective, bounding
+and ambient capability sets and NoNewPrivs=1. Root-owned runtime executable
+and configuration copies used the packaged systemd sandbox. No host-wide
+forwarding or firewall change was made.
+
+| Sample | A | B | C |
+|---|---|---|---|
+| Initial ordinary traffic | 10/10 to each client | 10/10 to hub | 10/10 to hub |
+| Initial maximum-MTU IPv4 | 1/1 to each client | 1/1 to hub | 1/1 to hub |
+| Continuous renewal | 249/250 to C | 248/250 to hub | 249/250 to hub |
+| B stopped | 120/120 to C | service stopped | 120/120 to hub |
+| B wrong hub pin | 120/120 to C | rejected, no authentication | 120/120 to hub |
+| B reconnect / correct pin restored | counterpart active | 10/10 + 1/1 MTU, each phase | counterpart active |
+
+Renewal samples lost 0.4%, 0.8% and 0.4% respectively. Immediate key cutover
+can drop in-flight packets; this test does not establish the cause of each
+lost packet. Over the whole coordinated run, A logged 14 authenticated
+sessions for B and 19 for C; B logged 14 and C logged 19. There was no
+peer_expired or peer_authentication_expired event. The client logs include
+four generic DTLS handshake failures (one on B and three on C) followed by
+successful authentication; their precise cause was not diagnosed. These
+recoverable renewal errors and observed loss remain relevant availability
+evidence, rather than a claim that every handshake succeeded.
+
+The wrong-pin invocation on B logged explicit certificate fingerprint
+mismatches and sent/delivered zero records. Restoring the correct pin allowed
+fresh authentication and lossless short traffic/MTU samples.
+
+All runtime units ended LoadState=not-found, all kl9vm0 devices and test UDP
+sockets were absent, and each temporary account and /opt installation was
+removed. Each original disposable peer private key was deleted from its VM
+after evidence collection. Public certificates, source/builds and local
+reports remain. M4 logs and prior M7 evidence were left unchanged.
+
+Public build/test, traffic, process restriction, service, cleanup and result
+records are retained under [evidence/m9-hub-vm-2026-12-06](evidence/m9-hub-vm-2026-12-06).
+The machine-readable [summary](evidence/m9-hub-vm-2026-12-06/summary.json)
+contains actual event counts, failures and packet summaries.
+
+This closes the missing three-VM deployment evidence for these scenarios at
+0999902. Longer soak/fault campaigns and physical suspend remain unverified.
+Final specialist protocol review and explicit residual-risk disposition remain
+open M9 gates. No release acceptance is inferred from approving this lab.

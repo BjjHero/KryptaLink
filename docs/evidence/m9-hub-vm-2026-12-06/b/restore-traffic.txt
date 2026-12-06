@@ -1,0 +1,21 @@
+PING 10.77.0.1 (10.77.0.1) 56(84) bytes of data.
+64 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=3.19 ms
+64 bytes from 10.77.0.1: icmp_seq=2 ttl=64 time=2.36 ms
+64 bytes from 10.77.0.1: icmp_seq=3 ttl=64 time=2.78 ms
+64 bytes from 10.77.0.1: icmp_seq=4 ttl=64 time=2.52 ms
+64 bytes from 10.77.0.1: icmp_seq=5 ttl=64 time=2.57 ms
+64 bytes from 10.77.0.1: icmp_seq=6 ttl=64 time=2.01 ms
+64 bytes from 10.77.0.1: icmp_seq=7 ttl=64 time=2.77 ms
+64 bytes from 10.77.0.1: icmp_seq=8 ttl=64 time=2.97 ms
+64 bytes from 10.77.0.1: icmp_seq=9 ttl=64 time=2.00 ms
+64 bytes from 10.77.0.1: icmp_seq=10 ttl=64 time=7.01 ms
+
+--- 10.77.0.1 ping statistics ---
+10 packets transmitted, 10 received, 0% packet loss, time 1411ms
+rtt min/avg/max/mdev = 1.995/3.018/7.012/1.379 ms
+PING 10.77.0.1 (10.77.0.1) 1356(1384) bytes of data.
+1364 bytes from 10.77.0.1: icmp_seq=1 ttl=64 time=4.93 ms
+
+--- 10.77.0.1 ping statistics ---
+1 packets transmitted, 1 received, 0% packet loss, time 0ms
+rtt min/avg/max/mdev = 4.931/4.931/4.931/0.000 ms

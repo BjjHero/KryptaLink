@@ -150,6 +150,12 @@ Temporary credentials and namespace processes are removed. The earlier
 [two-VM acceptance](VM_SECURE_ACCEPTANCE_LOG.md) covers the two-peer mode;
 it is not a three-VM acceptance claim. The hub service also passed start, active restart, stop and failed-start cleanup in WSL with one configured peer per instance.
 
+The later [three-VM acceptance](VM_HUB_ACCEPTANCE_LOG.md) at 0999902 covers
+two concurrent clients, maximum-MTU traffic, repeated renewal, independent
+client stop/reconnect, wrong-hub-pin rejection and service cleanup. Renewal
+samples observed 0.4–0.8% loss and recovered handshake failures. Both healthy
+directions remained lossless in the client-stop and wrong-pin isolation samples.
+
 For a live revocation regression, run the namespace lab with `--revoke-active`.
 It gives the verifier a six-second lifetime and the revoked sender a 60-second
 lifetime. The sender keeps transmitting after a revoked CRL is published, so

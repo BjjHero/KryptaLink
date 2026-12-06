@@ -138,17 +138,15 @@ without state or routing leakage.
 
 **Status:** In progress. See [release checks](docs/RELEASE_CHECKS.md) for measured results and outstanding release gates.
 
-Suspend-aware expiry now uses Linux CLOCK_BOOTTIME and passed controlled
-clock-advance regressions in isolated real-TUN namespaces. Physical suspend
-and a three-VM hub deployment remain unverified. VM C preparation and the
-three-VM test are deferred; final specialist review and residual-risk
-disposition remain open. See [review status](docs/SECURITY_REVIEW.md).
-
-Update, 2026-12-06: VM C is prepared and the owner approved the three-VM test.
-All three fresh checkpoint builds passed eleven CTest groups. The bounded
-deployment runner awaits sudo console launch; see the
-[hub acceptance record](docs/VM_HUB_ACCEPTANCE_LOG.md). Deployment results
-remain pending.
+Suspend-aware expiry uses Linux CLOCK_BOOTTIME and passed controlled
+clock-advance regressions in isolated real-TUN namespaces. On 2026-12-06,
+the approved three-VM hub deployment passed concurrent traffic, renewal,
+independent client stop/reconnect, wrong-pin rejection and cleanup at 0999902.
+All three builds passed eleven CTest groups; continuous renewal samples
+observed 0.4–0.8% packet loss and recoverable handshake failures. See the
+[hub acceptance record](docs/VM_HUB_ACCEPTANCE_LOG.md). Physical suspend,
+final specialist review and residual-risk disposition remain open. See
+[review status](docs/SECURITY_REVIEW.md).
 
 - Run address and undefined-behavior sanitizers.
 - Fuzz frame and handshake parsers.
