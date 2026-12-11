@@ -136,7 +136,9 @@ without state or routing leakage.
 
 ## M9 - v1.0 release hardening
 
-**Status:** In progress. See [release checks](docs/RELEASE_CHECKS.md) for measured results and outstanding release gates.
+**Status:** Deferred. The M0–M8 portfolio milestone is complete. See the
+[release checks](docs/RELEASE_CHECKS.md#portfolio-closeout) for the trial
+results and the gates for a future v1.0 release.
 
 - Run address and undefined-behavior sanitizers.
 - Fuzz frame and handshake parsers.

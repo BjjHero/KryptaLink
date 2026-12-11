@@ -876,3 +876,11 @@ Both VMs booted kernel 6.8.0-151-generic and passed six CTest groups each. Their
 ### M9 post-cleanup scans
 
 On 2026-12-03, both VM inventories passed the Canonical USN OCI evaluation with 1,730 false definitions and zero applicable patch notices, errors or unknowns after the owner removed old kernel images, modules and headers. WSL also had zero applicable patch notices. The running VM kernels remain 6.8.0-151 and package audits are clean. Summaries are committed under docs/evidence/m9-2026-12-03/post-cleanup. Independent protocol/security review remains pending.
+
+### Portfolio closeout, 2026-12-11
+
+The owner closed the M0–M8 portfolio milestone and deferred M9. The working
+prototype has two-peer encrypted acceptance on Ubuntu VMs and static hub
+acceptance in a three-node Linux namespace lab. The local KL-M9-007 trial
+results and outstanding v1.0 gates are recorded in the
+[release checks](RELEASE_CHECKS.md#portfolio-closeout).

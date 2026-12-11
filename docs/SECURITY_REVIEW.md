@@ -8,4 +8,7 @@ Review multi-client route authorization, endpoint/session isolation, asynchronou
 
 Use `docs/PROTOCOL.md`, `docs/MULTI_CLIENT.md`, `docs/TUNNEL.md`, `docs/VM_SECURE_ACCEPTANCE_LOG.md` and `docs/RELEASE_CHECKS.md` as supporting evidence. The two-VM record covers checkpoint `010efba`. Later multi-client behavior was exercised in local isolated Linux namespaces. Fuzzing was bounded, and the distribution OpenSSL library lacked sanitizer instrumentation. The end-to-end throughput sample used a paced workload.
 
-The review outcome is pending. Resolve findings or explicitly document accepted residual risks before making a production security claim.
+M9 is deferred, including final review of the release checkpoint. Resolve
+findings or explicitly document accepted residual risks before making a
+production security claim. See the
+[release checks](RELEASE_CHECKS.md#portfolio-closeout) for the closeout status.

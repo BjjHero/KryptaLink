@@ -4,7 +4,8 @@ KryptaLink is a low-level VPN and secure networking project built from
 scratch in modern C++. It connects statically configured Linux peers
 through TUN interfaces and carries IPv4 packets over UDP.
 
-**Current status:** M0–M8 are complete. The secure tunnel authenticates peers
+**Current status:** The portfolio milestone (M0–M8) is complete. KryptaLink is
+a working Linux VPN prototype. The secure tunnel authenticates peers
 with mutual DTLS 1.2,
 encrypts packets with AES-256-GCM, and rejects replays. It passed bidirectional
 traffic and rejection tests through real TUN devices in isolated WSL network
@@ -77,7 +78,7 @@ The data path is bidirectional. The encrypted TUN MTU is 1384 bytes.
 - [x] M6 · Encrypted data plane and replay protection, verified in Linux namespaces
 - [x] M7 · Configuration and operations, with packaged least-privilege setup verified in Linux namespaces
 - [x] M8 · Static multi-client hub with isolated sessions and reconnect
-- [ ] M9 · Release hardening. Dependency scans and environment remediation are complete. Independent security review remains open.
+- [ ] M9 · v1.0 release hardening is deferred. See the [release checks](docs/RELEASE_CHECKS.md#portfolio-closeout) for the remaining gates.
 
 See the [multi-client setup guide](docs/MULTI_CLIENT.md), [encrypted VM acceptance record](docs/VM_SECURE_ACCEPTANCE_LOG.md), [release checks](docs/RELEASE_CHECKS.md), [full roadmap](ROADMAP.md) and [development log](docs/DEVELOPMENT_LOG.md).
 
